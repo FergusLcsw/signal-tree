@@ -1,0 +1,61 @@
+|--- volatility_10 <= 0.01
+|   |--- return_10d <= 0.00
+|   |   |--- sma_ratio_20 <= -0.01
+|   |   |   |--- class: 1
+|   |   |--- sma_ratio_20 >  -0.01
+|   |   |   |--- volatility_20 <= 0.00
+|   |   |   |   |--- volume_zscore_20 <= -0.11
+|   |   |   |   |   |--- class: 0
+|   |   |   |   |--- volume_zscore_20 >  -0.11
+|   |   |   |   |   |--- class: -1
+|   |   |   |--- volatility_20 >  0.00
+|   |   |   |   |--- sma_ratio_50 <= 0.01
+|   |   |   |   |   |--- class: -1
+|   |   |   |   |--- sma_ratio_50 >  0.01
+|   |   |   |   |   |--- class: 1
+|   |--- return_10d >  0.00
+|   |   |--- macd <= 0.01
+|   |   |   |--- volume_zscore_20 <= -1.00
+|   |   |   |   |--- class: 0
+|   |   |   |--- volume_zscore_20 >  -1.00
+|   |   |   |   |--- return_10d <= 0.02
+|   |   |   |   |   |--- class: 0
+|   |   |   |   |--- return_10d >  0.02
+|   |   |   |   |   |--- class: 0
+|   |   |--- macd >  0.01
+|   |   |   |--- high_low_range <= 0.01
+|   |   |   |   |--- volatility_10 <= 0.00
+|   |   |   |   |   |--- class: 0
+|   |   |   |   |--- volatility_10 >  0.00
+|   |   |   |   |   |--- class: 0
+|   |   |   |--- high_low_range >  0.01
+|   |   |   |   |--- sma_ratio_20 <= 0.01
+|   |   |   |   |   |--- class: -1
+|   |   |   |   |--- sma_ratio_20 >  0.01
+|   |   |   |   |   |--- class: 0
+|--- volatility_10 >  0.01
+|   |--- sma_ratio_50 <= 0.02
+|   |   |--- macd_signal <= 0.01
+|   |   |   |--- macd_signal <= -0.01
+|   |   |   |   |--- macd_signal <= -0.01
+|   |   |   |   |   |--- class: 1
+|   |   |   |   |--- macd_signal >  -0.01
+|   |   |   |   |   |--- class: -1
+|   |   |   |--- macd_signal >  -0.01
+|   |   |   |   |--- macd_hist <= 0.00
+|   |   |   |   |   |--- class: 1
+|   |   |   |   |--- macd_hist >  0.00
+|   |   |   |   |   |--- class: 1
+|   |   |--- macd_signal >  0.01
+|   |   |   |--- class: -1
+|   |--- sma_ratio_50 >  0.02
+|   |   |--- macd <= 0.02
+|   |   |   |--- volume_zscore_20 <= -1.07
+|   |   |   |   |--- class: 0
+|   |   |   |--- volume_zscore_20 >  -1.07
+|   |   |   |   |--- volatility_10 <= 0.01
+|   |   |   |   |   |--- class: 1
+|   |   |   |   |--- volatility_10 >  0.01
+|   |   |   |   |   |--- class: -1
+|   |   |--- macd >  0.02
+|   |   |   |--- class: -1
