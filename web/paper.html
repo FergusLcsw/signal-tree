@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Signal Tree — Paper Account</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Manrope:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <style>
+      .paper-wrap {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 1.5rem clamp(1rem, 4vw, 2.5rem) 3rem;
+      }
+      .paper-hero {
+        padding: 2.5rem 0 1.5rem;
+      }
+      .paper-hero h1 {
+        font-family: var(--display);
+        font-size: clamp(2rem, 5vw, 3rem);
+        margin: 0.25rem 0 0.5rem;
+      }
+      .status-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin: 1rem 0 1.5rem;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.35rem 0.7rem;
+        border: 1px solid var(--stroke);
+        border-radius: 999px;
+        font-size: 0.85rem;
+        background: var(--panel);
+      }
+      .chip.good {
+        color: var(--good);
+        border-color: rgba(4, 120, 87, 0.35);
+      }
+      .chip.warn {
+        color: var(--warn);
+        border-color: rgba(180, 83, 9, 0.35);
+      }
+      .stat-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 0.75rem;
+        margin-bottom: 1.75rem;
+      }
+      .stat-card {
+        background: var(--panel);
+        border: 1px solid var(--stroke);
+        border-radius: 12px;
+        padding: 1rem 1.1rem;
+      }
+      .stat-card .label {
+        color: var(--muted);
+        font-size: 0.8rem;
+      }
+      .stat-card .value {
+        font-family: var(--display);
+        font-size: 1.45rem;
+        margin-top: 0.2rem;
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--stroke);
+        border-radius: 14px;
+        padding: 1rem 1.15rem 1.15rem;
+        margin-bottom: 1.25rem;
+      }
+      .panel h2 {
+        font-family: var(--display);
+        font-size: 1.25rem;
+        margin: 0 0 0.75rem;
+      }
+      table.data {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.9rem;
+      }
+      table.data th,
+      table.data td {
+        text-align: left;
+        padding: 0.55rem 0.4rem;
+        border-bottom: 1px solid var(--stroke);
+        vertical-align: top;
+      }
+      table.data th {
+        color: var(--muted);
+        font-weight: 600;
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .empty {
+        color: var(--muted);
+        font-size: 0.95rem;
+        margin: 0.25rem 0;
+      }
+      .error-box {
+        border: 1px solid rgba(180, 83, 9, 0.4);
+        background: rgba(180, 83, 9, 0.08);
+        color: var(--warn);
+        border-radius: 12px;
+        padding: 1rem 1.1rem;
+        margin: 1rem 0;
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        align-items: center;
+        margin-bottom: 1rem;
+      }
+      .mono {
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 0.82rem;
+      }
+      .note-small {
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="atmosphere" aria-hidden="true"></div>
+    <div class="paper-wrap">
+      <header class="paper-hero">
+        <p class="eyebrow">Alpaca paper account</p>
+        <h1>Paper dashboard</h1>
+        <p class="lede" style="max-width: 40rem">
+          Live view of the paper account unlocked by your API key and secret.
+          Secrets stay on the local server — not in this page.
+        </p>
+        <div class="status-row" id="status-row"></div>
+        <div class="toolbar">
+          <button class="btn primary" id="refresh-btn" type="button">Refresh</button>
+          <a class="btn ghost" href="./index.html">Backtest UI</a>
+          <span class="note-small" id="updated"></span>
+        </div>
+      </header>
+
+      <div id="error" class="error-box" hidden></div>
+
+      <div class="stat-grid" id="stats"></div>
+
+      <section class="panel">
+        <h2>Positions</h2>
+        <div id="positions"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Open orders</h2>
+        <div id="open-orders"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Recent closed orders</h2>
+        <div id="closed-orders"></div>
+      </section>
+    </div>
+
+    <script src="./paper.js"></script>
+  </body>
+</html>

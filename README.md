@@ -62,6 +62,20 @@ from the env vars above, loads `outputs/decision_tree_model.joblib`, computes
 the latest SPY signal, and syncs the paper position (market order when open,
 market-on-open `opg` when closed). Report: `outputs/paper_verification.json`.
 
+### Paper account web dashboard
+
+API key/secret do **not** log you into [Alpaca’s website](https://app.alpaca.markets).
+They only unlock the API. This repo includes a **local** dashboard that uses those
+env vars server-side and shows equity, positions, and orders in the browser:
+
+```bash
+# same env vars as above, then:
+python paper_dashboard.py
+```
+
+Open http://127.0.0.1:8765/  
+(Windows CMD: use `set ALPACA_API_KEY=...` instead of `export`.)
+
 ## Pipeline
 
 1. **Data** — daily SPY bars via Yahoo Finance (`2015 → present`)
