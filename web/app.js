@@ -22,14 +22,17 @@
     )
     .join("");
 
+  const shares = D.shares || D.backtest.shares || 72;
+  const stratDesc = D.strategy?.description
+    || `Next-day ±${pct(D.threshold)} labels; long/flat with ${shares} shares.`;
   document.getElementById("accuracy-note").textContent =
-    `Three-class accuracy is only ${pct(D.test.accuracy)} (CV macro-F1 ≈ ${D.cv_macro_f1_mean.toFixed(3)}), ` +
-    `but the long/flat backtest beat buy & hold (${pct(D.backtest.total_return)} vs ${pct(D.backtest.buy_hold_return)}) ` +
-    `with a shallower drawdown (${pct(D.backtest.max_drawdown)} vs ${pct(D.backtest.buy_hold_max_drawdown)}) ` +
-    `while staying invested ${pct(D.backtest.time_in_market)} of days.`;
+    `${stratDesc} Test accuracy ${pct(D.test.accuracy)} (CV macro-F1 ≈ ${D.cv_macro_f1_mean.toFixed(3)}). ` +
+    `72-share backtest return ${pct(D.backtest.total_return)} vs buy & hold ${pct(D.backtest.buy_hold_return)}; ` +
+    `max drawdown ${pct(D.backtest.max_drawdown)} vs ${pct(D.backtest.buy_hold_max_drawdown)}; ` +
+    `in market ${pct(D.backtest.time_in_market)} of days.`;
 
   document.getElementById("equity-caption").textContent =
-    `SPY daily · initial $10,000 · ${D.test_start} to ${D.test_end}`;
+    `SPY daily · ${shares} shares · ${D.test_start} to ${D.test_end}`;
 
   document.getElementById("equity-legend").innerHTML = `
     <span><i class="swatch" style="background:var(--line-a)"></i>Decision Tree</span>
@@ -52,7 +55,8 @@
   document.getElementById("setup-box").innerHTML = `
     <p><strong>Setup</strong></p>
     <p>Samples: ${D.n_rows} (${D.date_start} → ${D.date_end})</p>
-    <p>Horizon: ${D.horizon_days}d · threshold ±${pct(D.threshold)}</p>
+    <p>Labels: next-day close · ±${pct(D.threshold)} → 买入 / 持有 / 卖出</p>
+    <p>Features: daily price &amp; volume only · backtest size ${shares} shares</p>
     <p>Tree: max_depth=${D.max_depth}, min_samples_leaf=${D.min_samples_leaf}</p>
     <p>Train / test: ${D.train.n_samples} / ${D.test.n_samples} (chronological)</p>
   `;

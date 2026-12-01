@@ -35,7 +35,9 @@ from src.data import fetch_ohlcv
 from src.features import build_features
 
 LABEL_MAP = {-1: "sell", 0: "hold", 1: "buy"}
+LABEL_MAP_ZH = {-1: "卖出", 0: "持有", 1: "买入"}
 DEFAULT_BASE = "https://paper-api.alpaca.markets/v2"
+DEFAULT_SHARES = 72
 
 
 class AlpacaClient:
@@ -123,6 +125,7 @@ def latest_signal(ticker: str, model, feature_names: list[str], cache: Path) -> 
         "close": float(ohlcv.loc[feats.index[-1], "close"]),
         "signal": pred,
         "signal_label": LABEL_MAP.get(pred, str(pred)),
+        "signal_label_zh": LABEL_MAP_ZH.get(pred, str(pred)),
         "target_position": "long" if pred == 1 else "flat",
         "probabilities": proba,
         "features": {k: round(float(row[k]), 6) for k in feature_names},
@@ -233,7 +236,16 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Paper-trade the SPY decision tree")
     parser.add_argument("--ticker", default="SPY")
     parser.add_argument(
-        "--notional-frac", type=float, default=0.25, help="Fraction of equity for long"
+        "--shares",
+        type=int,
+        default=DEFAULT_SHARES,
+        help="Fixed share size when signal is buy (default 72)",
+    )
+    parser.add_argument(
+        "--notional-frac",
+        type=float,
+        default=None,
+        help="If set, size by equity fraction instead of --shares",
     )
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument(
@@ -263,7 +275,10 @@ def main() -> int:
         cache=ROOT / "outputs" / f"{args.ticker}_ohlcv.csv",
     )
 
-    qty = target_qty(account, signal_info["close"], args.notional_frac)
+    if args.notional_frac is not None:
+        qty = target_qty(account, signal_info["close"], args.notional_frac)
+    else:
+        qty = int(args.shares)
     want_long = signal_info["target_position"] == "long"
 
     cancelled = []
@@ -301,6 +316,7 @@ def main() -> int:
         "clock": clock,
         "signal": signal_info,
         "sizing": {
+            "shares": qty if args.notional_frac is None else None,
             "notional_frac": args.notional_frac,
             "target_qty": qty,
             "approx_notional": round(qty * signal_info["close"], 2),
@@ -309,8 +325,8 @@ def main() -> int:
         "trade": trade,
         "positions_after": positions,
         "strategy_note": (
-            "Long/flat SPY from Decision Tree: buy→long next session, hold/sell→flat. "
-            "If market closed, uses market-on-open (opg)."
+            "Next-day ±1% tree: 买入/buy→long fixed shares, 卖出/sell or 持有/hold→flat. "
+            "Default size is 72 shares. If market closed, uses market-on-open (opg)."
         ),
     }
 

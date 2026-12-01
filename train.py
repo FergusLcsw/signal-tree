@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Train a Decision Tree trading model on SPY and export artifacts."""
+"""Train a Decision Tree on next-day ±1% 买入/卖出/持有 labels and backtest 72 shares."""
 
 from __future__ import annotations
 
@@ -16,12 +16,20 @@ sys.path.insert(0, str(ROOT))
 
 from src.backtest import run_backtest
 from src.data import fetch_ohlcv
-from src.features import FEATURE_COLUMNS, prepare_dataset
+from src.features import (
+    DEFAULT_HORIZON,
+    DEFAULT_THRESHOLD,
+    FEATURE_COLUMNS,
+    LABEL_NAMES,
+    LABEL_NAMES_EN,
+    prepare_dataset,
+)
 from src.model import save_model, train_decision_tree
 
 TICKER = "SPY"
-HORIZON = 5
-THRESHOLD = 0.005
+HORIZON = DEFAULT_HORIZON          # next day's close
+THRESHOLD = DEFAULT_THRESHOLD      # ±1%
+SHARES = 72                        # fixed size for backtest fills
 MAX_DEPTH = 5
 MIN_SAMPLES_LEAF = 40
 OUTPUTS = ROOT / "outputs"
@@ -30,28 +38,38 @@ OUTPUTS = ROOT / "outputs"
 def _downsample_series(series: pd.Series, max_points: int = 180) -> list[dict]:
     if len(series) <= max_points:
         idx = series.index
+        values = series
     else:
         step = max(1, len(series) // max_points)
-        series = series.iloc[::step]
-        idx = series.index
+        values = series.iloc[::step]
+        idx = values.index
     return [
         {"date": d.strftime("%Y-%m-%d"), "value": round(float(v), 2)}
-        for d, v in zip(idx, series.values)
+        for d, v in zip(idx, values.values)
     ]
 
 
 def main() -> None:
     OUTPUTS.mkdir(parents=True, exist_ok=True)
     cache = OUTPUTS / f"{TICKER}_ohlcv.csv"
+    # Refresh bars so training uses current data
+    if cache.exists():
+        cache.unlink()
 
     print(f"Fetching {TICKER} daily bars...")
     ohlcv = fetch_ohlcv(TICKER, start="2015-01-01", cache_path=cache)
     print(f"  bars: {len(ohlcv)}  range: {ohlcv.index.min().date()} → {ohlcv.index.max().date()}")
 
+    print(
+        f"Labels: next-day close ±{THRESHOLD:.0%} → "
+        f"{LABEL_NAMES[1]}/buy, {LABEL_NAMES[-1]}/sell, {LABEL_NAMES[0]}/hold"
+    )
     X, y, prices = prepare_dataset(ohlcv, horizon=HORIZON, threshold=THRESHOLD)
-    print(f"Dataset: {len(X)} rows, {X.shape[1]} features")
+    print(f"Dataset: {len(X)} rows, {X.shape[1]} price/volume features")
     print("Label distribution:")
-    print(y.value_counts().sort_index().to_string())
+    counts = y.value_counts().sort_index()
+    for k, v in counts.items():
+        print(f"  {int(k):2d}  {LABEL_NAMES.get(int(k), '?')} / {LABEL_NAMES_EN.get(int(k), '?')}: {v}")
 
     result = train_decision_tree(
         X,
@@ -67,10 +85,9 @@ def main() -> None:
     print("\nClassification report (test):")
     print(result.test_metrics["report"])
 
-    # Backtest on the held-out test window only
     test_close = prices.loc[result.test_index, "close"]
-    bt = run_backtest(test_close, result.y_pred)
-    print("\n=== Backtest (test window, long/flat) ===")
+    bt = run_backtest(test_close, result.y_pred, shares=SHARES)
+    print(f"\n=== Backtest (test window, {SHARES} shares, long/flat) ===")
     for k, v in bt.metrics.items():
         if isinstance(v, float):
             print(f"  {k}: {v:.4f}")
@@ -79,32 +96,51 @@ def main() -> None:
 
     save_model(result, OUTPUTS / "decision_tree_model.joblib")
 
-    # Feature importance plot
     imp = pd.Series(result.feature_importances).sort_values(ascending=True)
     fig, axes = plt.subplots(1, 2, figsize=(12, 5))
-    imp.plot(kind="barh", ax=axes[0], color="#2a6f97")
+    imp.plot(kind="barh", ax=axes[0], color="#0f766e")
     axes[0].set_title("Feature importance (Gini)")
     axes[0].set_xlabel("Importance")
 
-    axes[1].plot(bt.equity_curve.index, bt.equity_curve.values, label="Decision Tree", color="#2a6f97")
-    axes[1].plot(bt.buy_hold.index, bt.buy_hold.values, label="Buy & Hold", color="#adb5bd", linestyle="--")
-    axes[1].set_title(f"{TICKER} equity curve (test window)")
+    axes[1].plot(bt.equity_curve.index, bt.equity_curve.values, label="Decision Tree", color="#0f766e")
+    axes[1].plot(bt.buy_hold.index, bt.buy_hold.values, label=f"Buy & Hold ({SHARES} sh)", color="#94a3b8", linestyle="--")
+    axes[1].set_title(f"{TICKER} equity — next-day ±1%, {SHARES} shares")
     axes[1].set_ylabel("Equity ($)")
     axes[1].legend()
     fig.tight_layout()
     fig.savefig(OUTPUTS / "training_report.png", dpi=140)
     plt.close(fig)
 
-    # Persist machine-readable summary for dashboards / canvas
-    label_map = {-1: "sell", 0: "hold", 1: "buy"}
-    label_counts = {label_map.get(int(k), str(k)): int(v) for k, v in y.value_counts().items()}
+    label_counts = {
+        LABEL_NAMES_EN.get(int(k), str(k)): int(v) for k, v in y.value_counts().items()
+    }
+    label_counts_zh = {
+        LABEL_NAMES.get(int(k), str(k)): int(v) for k, v in y.value_counts().items()
+    }
     sorted_imp = sorted(result.feature_importances.items(), key=lambda x: -x[1])
-
     cm_labels = sorted(y.unique().tolist())
+
     summary = {
         "ticker": TICKER,
+        "strategy": {
+            "description": (
+                "Decision tree classifies next-day move using daily price & volume only. "
+                f"Next close up >{THRESHOLD:.0%} → 买入/buy; down >{THRESHOLD:.0%} → 卖出/sell; else 持有/hold. "
+                f"Backtest trades a fixed {SHARES} shares when signal is buy (else flat)."
+            ),
+            "horizon_days": HORIZON,
+            "threshold": THRESHOLD,
+            "shares": SHARES,
+            "labels": {
+                "buy": "买入",
+                "hold": "持有",
+                "sell": "卖出",
+            },
+            "feature_source": "daily price and volume only",
+        },
         "horizon_days": HORIZON,
         "threshold": THRESHOLD,
+        "shares": SHARES,
         "max_depth": MAX_DEPTH,
         "min_samples_leaf": MIN_SAMPLES_LEAF,
         "n_rows": int(len(X)),
@@ -114,6 +150,7 @@ def main() -> None:
         "test_end": str(result.test_index.max().date()),
         "features": FEATURE_COLUMNS,
         "label_counts": label_counts,
+        "label_counts_zh": label_counts_zh,
         "train": {
             "accuracy": round(result.train_metrics["accuracy"], 4),
             "macro_f1": round(result.train_metrics["macro_f1"], 4),
@@ -130,7 +167,8 @@ def main() -> None:
             {"feature": name, "importance": round(score, 4)} for name, score in sorted_imp
         ],
         "confusion_matrix": {
-            "labels": [label_map.get(int(l), str(l)) for l in cm_labels],
+            "labels": [LABEL_NAMES_EN.get(int(l), str(l)) for l in cm_labels],
+            "labels_zh": [LABEL_NAMES.get(int(l), str(l)) for l in cm_labels],
             "matrix": result.confusion,
         },
         "backtest": {
@@ -140,21 +178,30 @@ def main() -> None:
         "buy_hold_curve": _downsample_series(bt.buy_hold),
         "tree_rules_preview": "\n".join(result.tree_rules.splitlines()[:40]),
         "ml_takeaways": [
-            "A Decision Tree recursively splits features (RSI, SMA ratios, volatility…) to separate buy/sell/hold.",
-            "We use a chronological split and TimeSeriesSplit so future bars never leak into training.",
-            "class_weight='balanced' counters the dominance of hold / mild-move days.",
-            "max_depth and min_samples_leaf are the main regularizers against overfitting noisy markets.",
-            "Directional accuracy alone is weak edge; the long/flat backtest shows whether signals are usable.",
+            "Labels use the next day's close: >+1% 买入, <-1% 卖出, else 持有.",
+            "Features come only from daily price and volume (returns, SMA ratios, volatility, volume z-scores).",
+            "The tree is readable in tree_rules.txt — each split is a threshold a person can follow.",
+            "Backtest buys a fixed 72 shares on buy signals and stays flat on sell/hold (no short).",
+            "Chronological train/test + TimeSeriesSplit avoids leaking future bars into training.",
         ],
     }
 
     summary_path = OUTPUTS / "summary.json"
-    summary_path.write_text(json.dumps(summary, indent=2))
+    summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False))
     (OUTPUTS / "tree_rules.txt").write_text(result.tree_rules)
+
+    # Keep the static web UI in sync with the latest summary
+    web_data = ROOT / "web" / "data.js"
+    web_data.write_text(
+        "window.MODEL_DATA = "
+        + json.dumps(summary, indent=2, ensure_ascii=False)
+        + ";\n"
+    )
 
     print(f"\nWrote {summary_path}")
     print(f"Wrote {OUTPUTS / 'training_report.png'}")
     print(f"Wrote {OUTPUTS / 'decision_tree_model.joblib'}")
+    print(f"Wrote {web_data}")
     print("Done.")
 
 

@@ -1,4 +1,4 @@
-"""Simple long/flat backtest driven by Decision Tree signals."""
+"""Long/flat backtest driven by Decision Tree signals (fixed share size)."""
 
 from __future__ import annotations
 
@@ -20,27 +20,58 @@ class BacktestResult:
 def run_backtest(
     close: pd.Series,
     signals: np.ndarray | pd.Series,
-    initial_cash: float = 10_000.0,
+    initial_cash: float | None = None,
+    shares: int = 72,
 ) -> BacktestResult:
     """
-    Position = 1 when signal is buy (1), else 0 (flat).
-    Uses next-bar open approximation via close-to-close with lag-1 signal.
+    Trade a fixed number of shares when the (lagged) signal is buy (1).
+
+    - Today's signal is acted on tomorrow (no look-ahead).
+    - buy  → hold `shares` shares
+    - sell / hold → flat (0 shares); no shorting
+    - Mark-to-market equity = cash + shares * close
+    - Buy & hold benchmark also uses the same fixed share count
     """
     close = close.astype(float)
-    sig = pd.Series(signals, index=close.index).astype(float)
-    # Act on tomorrow's return with today's signal (no look-ahead)
-    position = sig.shift(1).fillna(0.0).clip(lower=0.0)  # long-only: ignore sells as shorts
-    # Treat sell (-1) as flat already via clip; optional: short with abs
-    # For a clearer demo, map: buy->long, sell/hold->flat
-    position = (sig.shift(1) == 1).astype(float).fillna(0.0)
+    sig = pd.Series(signals, index=close.index)
+    # Act on tomorrow with today's signal
+    want_long = (sig.shift(1) == 1).fillna(False)
 
+    if initial_cash is None:
+        # Enough cash to buy `shares` on day 0, plus a small buffer
+        initial_cash = float(shares * close.iloc[0] * 1.05)
+
+    cash = float(initial_cash)
+    position = 0  # shares held
+    equity_vals: list[float] = []
+    strat_rets: list[float] = []
+    prev_equity = cash
+
+    for i, (dt, px) in enumerate(close.items()):
+        target = shares if bool(want_long.loc[dt]) else 0
+        if target != position:
+            # Rebalance at today's close (simple demo fill)
+            delta = target - position
+            cash -= delta * float(px)
+            position = target
+        equity = cash + position * float(px)
+        ret = 0.0 if prev_equity == 0 else (equity / prev_equity - 1.0)
+        equity_vals.append(equity)
+        strat_rets.append(ret)
+        prev_equity = equity
+
+    equity = pd.Series(equity_vals, index=close.index, name="equity")
+    strat_ret = pd.Series(strat_rets, index=close.index, name="strategy_return")
     market_ret = close.pct_change().fillna(0.0)
-    strat_ret = position * market_ret
 
-    equity = (1.0 + strat_ret).cumprod() * initial_cash
-    buy_hold = (1.0 + market_ret).cumprod() * initial_cash
+    # Same-share buy & hold for a fair comparison
+    bh_shares = shares
+    bh_cash0 = float(initial_cash) - bh_shares * float(close.iloc[0])
+    buy_hold = bh_cash0 + bh_shares * close
 
     metrics = _performance_metrics(strat_ret, market_ret, equity, buy_hold)
+    metrics["shares"] = int(shares)
+    metrics["initial_cash"] = float(initial_cash)
     return BacktestResult(
         equity_curve=equity,
         buy_hold=buy_hold,
