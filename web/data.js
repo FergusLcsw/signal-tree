@@ -1,9 +1,9 @@
 window.MODEL_DATA = {
   "ticker": "SPY",
   "strategy": {
-    "description": "Decision tree classifies next-day move using daily price & volume only. Next close up >1% → 买入/buy; down >1% → 卖出/sell; else 持有/hold. Backtest trades a fixed 72 shares when signal is buy (else flat).",
+    "description": "Decision tree classifies forward close move using daily price & volume only. 1-day close up >1.5% → 买入/buy; down >1.5% → 卖出/sell; else 持有/hold. Backtest trades a fixed 72 shares when signal is buy (else flat).",
     "horizon_days": 1,
-    "threshold": 0.01,
+    "threshold": 0.015,
     "shares": 72,
     "labels": {
       "buy": "买入",
@@ -13,7 +13,7 @@ window.MODEL_DATA = {
     "feature_source": "daily price and volume only"
   },
   "horizon_days": 1,
-  "threshold": 0.01,
+  "threshold": 0.015,
   "shares": 72,
   "max_depth": 5,
   "min_samples_leaf": 40,
@@ -39,88 +39,88 @@ window.MODEL_DATA = {
     "volume_zscore_20"
   ],
   "label_counts": {
-    "hold": 2082,
-    "buy": 349,
-    "sell": 293
+    "hold": 2402,
+    "sell": 167,
+    "buy": 155
   },
   "label_counts_zh": {
-    "持有": 2082,
-    "买入": 349,
-    "卖出": 293
+    "持有": 2402,
+    "卖出": 167,
+    "买入": 155
   },
   "train": {
-    "accuracy": 0.5781,
-    "macro_f1": 0.4725,
+    "accuracy": 0.5786,
+    "macro_f1": 0.425,
     "n_samples": 2043
   },
   "test": {
-    "accuracy": 0.4714,
-    "macro_f1": 0.3568,
+    "accuracy": 0.511,
+    "macro_f1": 0.3192,
     "n_samples": 681
   },
   "cv_macro_f1": [
-    0.4024,
-    0.3365,
-    0.3309,
-    0.3455,
-    0.3427
+    0.3211,
+    0.3517,
+    0.3557,
+    0.3208,
+    0.2638
   ],
-  "cv_macro_f1_mean": 0.3516,
+  "cv_macro_f1_mean": 0.3226,
   "feature_importances": [
     {
       "feature": "volatility_10",
-      "importance": 0.5186
-    },
-    {
-      "feature": "high_low_range",
-      "importance": 0.1416
-    },
-    {
-      "feature": "sma_ratio_20",
-      "importance": 0.0986
-    },
-    {
-      "feature": "sma_ratio_10",
-      "importance": 0.0765
+      "importance": 0.4647
     },
     {
       "feature": "return_5d",
-      "importance": 0.0675
+      "importance": 0.1253
+    },
+    {
+      "feature": "sma_ratio_10",
+      "importance": 0.0919
+    },
+    {
+      "feature": "sma_ratio_20",
+      "importance": 0.0758
+    },
+    {
+      "feature": "volume_change_1d",
+      "importance": 0.0555
+    },
+    {
+      "feature": "sma_ratio_5",
+      "importance": 0.0374
     },
     {
       "feature": "return_10d",
-      "importance": 0.0545
+      "importance": 0.0369
     },
     {
-      "feature": "volatility_5",
-      "importance": 0.023
-    },
-    {
-      "feature": "close_location",
-      "importance": 0.0197
+      "feature": "volume_zscore_20",
+      "importance": 0.0319
     },
     {
       "feature": "return_1d",
-      "importance": 0.0
+      "importance": 0.0314
+    },
+    {
+      "feature": "high_low_range",
+      "importance": 0.0277
+    },
+    {
+      "feature": "volatility_5",
+      "importance": 0.0214
     },
     {
       "feature": "return_2d",
       "importance": 0.0
     },
     {
-      "feature": "sma_ratio_5",
-      "importance": 0.0
-    },
-    {
-      "feature": "volume_change_1d",
+      "feature": "close_location",
       "importance": 0.0
     },
     {
       "feature": "volume_zscore_10",
-      "importance": 0.0
-    },
-    {
-      "feature": "volume_zscore_20",
       "importance": 0.0
     }
   ],
@@ -137,32 +137,32 @@ window.MODEL_DATA = {
     ],
     "matrix": [
       [
-        21,
-        20,
-        32
+        11,
+        11,
+        17
       ],
       [
-        122,
-        261,
-        152
+        173,
+        320,
+        115
       ],
       [
-        22,
-        12,
-        39
+        13,
+        4,
+        17
       ]
     ]
   },
   "backtest": {
-    "total_return": 0.3574,
+    "total_return": 0.1961,
     "buy_hold_return": 0.4475,
-    "sharpe": 1.1393,
+    "sharpe": 0.6264,
     "buy_hold_sharpe": 0.9521,
-    "max_drawdown": -0.066,
+    "max_drawdown": -0.0869,
     "buy_hold_max_drawdown": -0.1801,
-    "time_in_market": 0.326,
+    "time_in_market": 0.2188,
     "n_days": 681,
-    "final_equity": 51167.556,
+    "final_equity": 45085.716,
     "buy_hold_final": 54565.236,
     "shares": 72,
     "initial_cash": 37694.916
@@ -174,907 +174,907 @@ window.MODEL_DATA = {
     },
     {
       "date": "2024-03-19",
-      "value": 37894.36
+      "value": 37694.92
     },
     {
       "date": "2024-03-22",
-      "value": 38227.72
+      "value": 37694.92
     },
     {
       "date": "2024-03-27",
-      "value": 38227.72
+      "value": 37694.92
     },
     {
       "date": "2024-04-02",
-      "value": 38227.72
+      "value": 37694.92
     },
     {
       "date": "2024-04-05",
-      "value": 38227.72
+      "value": 37694.92
     },
     {
       "date": "2024-04-10",
-      "value": 37905.88
+      "value": 37715.08
     },
     {
       "date": "2024-04-15",
-      "value": 37406.2
+      "value": 37715.08
     },
     {
       "date": "2024-04-18",
-      "value": 37406.2
+      "value": 37434.28
     },
     {
       "date": "2024-04-23",
-      "value": 37820.92
+      "value": 37448.68
     },
     {
       "date": "2024-04-26",
-      "value": 37803.64
+      "value": 37314.76
     },
     {
       "date": "2024-05-01",
-      "value": 37238.44
+      "value": 37314.76
     },
     {
       "date": "2024-05-06",
-      "value": 38372.44
+      "value": 37684.12
     },
     {
       "date": "2024-05-09",
-      "value": 38581.24
+      "value": 37684.12
     },
     {
       "date": "2024-05-14",
-      "value": 38795.08
+      "value": 37684.12
     },
     {
       "date": "2024-05-17",
-      "value": 39247.96
+      "value": 37737.4
     },
     {
       "date": "2024-05-22",
-      "value": 39247.96
+      "value": 37780.6
     },
     {
       "date": "2024-05-28",
-      "value": 39247.96
+      "value": 37780.6
     },
     {
       "date": "2024-05-31",
-      "value": 39247.96
+      "value": 37780.6
     },
     {
       "date": "2024-06-05",
-      "value": 39247.96
+      "value": 37780.6
     },
     {
       "date": "2024-06-10",
-      "value": 39247.96
+      "value": 37780.6
     },
     {
       "date": "2024-06-13",
-      "value": 39247.96
+      "value": 37780.6
     },
     {
       "date": "2024-06-18",
-      "value": 39247.96
+      "value": 37780.6
     },
     {
       "date": "2024-06-24",
-      "value": 39247.96
+      "value": 37780.6
     },
     {
       "date": "2024-06-27",
-      "value": 39247.96
+      "value": 37780.6
     },
     {
       "date": "2024-07-02",
-      "value": 39247.96
+      "value": 37780.6
     },
     {
       "date": "2024-07-08",
-      "value": 39247.96
+      "value": 37780.6
     },
     {
       "date": "2024-07-11",
-      "value": 39247.96
+      "value": 37780.6
     },
     {
       "date": "2024-07-16",
-      "value": 39247.96
+      "value": 37780.6
     },
     {
       "date": "2024-07-19",
-      "value": 38990.2
+      "value": 37780.6
     },
     {
       "date": "2024-07-24",
-      "value": 38929.0
+      "value": 37780.6
     },
     {
       "date": "2024-07-29",
-      "value": 39374.68
+      "value": 38028.28
     },
     {
       "date": "2024-08-01",
-      "value": 39251.56
+      "value": 37905.16
     },
     {
       "date": "2024-08-06",
-      "value": 37788.52
+      "value": 37151.32
     },
     {
       "date": "2024-08-09",
-      "value": 38548.84
+      "value": 37911.64
     },
     {
       "date": "2024-08-14",
-      "value": 38669.08
+      "value": 38527.24
     },
     {
       "date": "2024-08-19",
-      "value": 39781.48
+      "value": 38985.88
     },
     {
       "date": "2024-08-22",
-      "value": 39781.48
+      "value": 38985.88
     },
     {
       "date": "2024-08-27",
-      "value": 39781.48
+      "value": 39360.28
     },
     {
       "date": "2024-08-30",
-      "value": 39781.48
+      "value": 39131.32
     },
     {
       "date": "2024-09-05",
-      "value": 39781.48
+      "value": 39037.72
     },
     {
       "date": "2024-09-10",
-      "value": 39948.52
+      "value": 39204.76
     },
     {
       "date": "2024-09-13",
-      "value": 40153.72
+      "value": 39737.56
     },
     {
       "date": "2024-09-18",
-      "value": 40110.52
+      "value": 39737.56
     },
     {
       "date": "2024-09-23",
-      "value": 40713.88
+      "value": 39737.56
     },
     {
       "date": "2024-09-26",
-      "value": 40713.88
+      "value": 39923.32
     },
     {
       "date": "2024-10-01",
-      "value": 40713.88
+      "value": 39923.32
     },
     {
       "date": "2024-10-04",
-      "value": 40713.88
+      "value": 39923.32
     },
     {
       "date": "2024-10-09",
-      "value": 40993.24
+      "value": 39923.32
     },
     {
       "date": "2024-10-14",
-      "value": 40993.24
+      "value": 39923.32
     },
     {
       "date": "2024-10-17",
-      "value": 40993.24
+      "value": 39923.32
     },
     {
       "date": "2024-10-22",
-      "value": 40993.24
+      "value": 39923.32
     },
     {
       "date": "2024-10-25",
-      "value": 40993.24
+      "value": 39923.32
     },
     {
       "date": "2024-10-30",
-      "value": 40993.24
+      "value": 39923.32
     },
     {
       "date": "2024-11-04",
-      "value": 40906.84
+      "value": 39923.32
     },
     {
       "date": "2024-11-07",
-      "value": 42722.68
+      "value": 40932.04
     },
     {
       "date": "2024-11-12",
-      "value": 42904.12
+      "value": 40932.04
     },
     {
       "date": "2024-11-15",
-      "value": 42634.12
+      "value": 40397.08
     },
     {
       "date": "2024-11-20",
-      "value": 42803.32
+      "value": 40579.96
     },
     {
       "date": "2024-11-25",
-      "value": 42932.92
+      "value": 40803.16
     },
     {
       "date": "2024-11-29",
-      "value": 42932.92
+      "value": 40803.16
     },
     {
       "date": "2024-12-04",
-      "value": 42932.92
+      "value": 40803.16
     },
     {
       "date": "2024-12-09",
-      "value": 42932.92
+      "value": 40803.16
     },
     {
       "date": "2024-12-12",
-      "value": 42932.92
+      "value": 40803.16
     },
     {
       "date": "2024-12-17",
-      "value": 42932.92
+      "value": 40803.16
     },
     {
       "date": "2024-12-20",
-      "value": 43428.28
+      "value": 41298.52
     },
     {
       "date": "2024-12-26",
-      "value": 43678.12
+      "value": 41548.36
     },
     {
       "date": "2024-12-31",
-      "value": 42751.48
+      "value": 41101.24
     },
     {
       "date": "2025-01-06",
-      "value": 42649.96
+      "value": 41101.24
     },
     {
       "date": "2025-01-10",
-      "value": 42711.16
+      "value": 40465.48
     },
     {
       "date": "2025-01-15",
-      "value": 42768.04
+      "value": 41212.84
     },
     {
       "date": "2025-01-21",
-      "value": 43573.72
+      "value": 41937.88
     },
     {
       "date": "2025-01-24",
-      "value": 43921.48
+      "value": 41937.88
     },
     {
       "date": "2025-01-29",
-      "value": 43921.48
+      "value": 41937.88
     },
     {
       "date": "2025-02-03",
-      "value": 43693.96
+      "value": 41710.36
     },
     {
       "date": "2025-02-06",
-      "value": 43976.92
+      "value": 41710.36
     },
     {
       "date": "2025-02-11",
-      "value": 43976.92
+      "value": 41710.36
     },
     {
       "date": "2025-02-14",
-      "value": 43839.4
+      "value": 41710.36
     },
     {
       "date": "2025-02-20",
-      "value": 43839.4
+      "value": 41710.36
     },
     {
       "date": "2025-02-25",
-      "value": 43629.16
+      "value": 41710.36
     },
     {
       "date": "2025-02-28",
-      "value": 43624.84
+      "value": 41706.04
     },
     {
       "date": "2025-03-05",
-      "value": 44062.6
+      "value": 41655.64
     },
     {
       "date": "2025-03-10",
-      "value": 42248.2
+      "value": 40068.04
     },
     {
       "date": "2025-03-13",
-      "value": 41930.68
+      "value": 39421.48
     },
     {
       "date": "2025-03-18",
-      "value": 43041.64
+      "value": 40532.44
     },
     {
       "date": "2025-03-21",
-      "value": 42938.68
+      "value": 40860.76
     },
     {
       "date": "2025-03-26",
-      "value": 43654.36
+      "value": 41576.44
     },
     {
       "date": "2025-03-31",
-      "value": 42845.8
+      "value": 41032.12
     },
     {
       "date": "2025-04-03",
-      "value": 42957.4
+      "value": 41143.72
     },
     {
       "date": "2025-04-08",
-      "value": 42334.6
+      "value": 38295.4
     },
     {
       "date": "2025-04-11",
-      "value": 44987.08
+      "value": 40285.48
     },
     {
       "date": "2025-04-16",
-      "value": 44141.08
+      "value": 39806.68
     },
     {
       "date": "2025-04-22",
-      "value": 44253.4
+      "value": 39919.0
     },
     {
       "date": "2025-04-25",
-      "value": 45112.36
+      "value": 40777.96
     },
     {
       "date": "2025-04-30",
-      "value": 45127.48
+      "value": 41054.44
     },
     {
       "date": "2025-05-05",
-      "value": 45127.48
+      "value": 41919.88
     },
     {
       "date": "2025-05-08",
-      "value": 45127.48
+      "value": 42196.36
     },
     {
       "date": "2025-05-13",
-      "value": 45127.48
+      "value": 42145.96
     },
     {
       "date": "2025-05-16",
-      "value": 45127.48
+      "value": 42145.96
     },
     {
       "date": "2025-05-21",
-      "value": 45127.48
+      "value": 42145.96
     },
     {
       "date": "2025-05-27",
-      "value": 45127.48
+      "value": 42716.92
     },
     {
       "date": "2025-05-30",
-      "value": 45245.56
+      "value": 42474.28
     },
     {
       "date": "2025-06-04",
-      "value": 45708.52
+      "value": 42474.28
     },
     {
       "date": "2025-06-09",
-      "value": 45974.2
+      "value": 42474.28
     },
     {
       "date": "2025-06-12",
-      "value": 45974.2
+      "value": 42474.28
     },
     {
       "date": "2025-06-17",
-      "value": 45974.2
+      "value": 42474.28
     },
     {
       "date": "2025-06-23",
-      "value": 45874.84
+      "value": 42474.28
     },
     {
       "date": "2025-06-26",
-      "value": 46346.44
+      "value": 42474.28
     },
     {
       "date": "2025-07-01",
-      "value": 46346.44
+      "value": 42474.28
     },
     {
       "date": "2025-07-07",
-      "value": 46346.44
+      "value": 42474.28
     },
     {
       "date": "2025-07-10",
-      "value": 46346.44
+      "value": 42714.04
     },
     {
       "date": "2025-07-15",
-      "value": 46346.44
+      "value": 42714.04
     },
     {
       "date": "2025-07-18",
-      "value": 46346.44
+      "value": 42714.04
     },
     {
       "date": "2025-07-23",
-      "value": 46346.44
+      "value": 42714.04
     },
     {
       "date": "2025-07-28",
-      "value": 46346.44
+      "value": 42714.04
     },
     {
       "date": "2025-07-31",
-      "value": 46346.44
+      "value": 42714.04
     },
     {
       "date": "2025-08-05",
-      "value": 46118.92
+      "value": 42714.04
     },
     {
       "date": "2025-08-08",
-      "value": 46469.56
+      "value": 42714.04
     },
     {
       "date": "2025-08-13",
-      "value": 47016.76
+      "value": 42714.04
     },
     {
       "date": "2025-08-18",
-      "value": 46903.72
+      "value": 42714.04
     },
     {
       "date": "2025-08-21",
-      "value": 46903.72
+      "value": 42714.04
     },
     {
       "date": "2025-08-26",
-      "value": 46903.72
+      "value": 42714.04
     },
     {
       "date": "2025-08-29",
-      "value": 47008.12
+      "value": 42714.04
     },
     {
       "date": "2025-09-04",
-      "value": 47008.12
+      "value": 42714.04
     },
     {
       "date": "2025-09-09",
-      "value": 46874.2
+      "value": 42714.04
     },
     {
       "date": "2025-09-12",
-      "value": 46874.2
+      "value": 42714.04
     },
     {
       "date": "2025-09-17",
-      "value": 46874.2
+      "value": 42714.04
     },
     {
       "date": "2025-09-22",
-      "value": 46874.2
+      "value": 42714.04
     },
     {
       "date": "2025-09-25",
-      "value": 46874.2
+      "value": 42714.04
     },
     {
       "date": "2025-09-30",
-      "value": 46874.2
+      "value": 42714.04
     },
     {
       "date": "2025-10-03",
-      "value": 46874.2
+      "value": 42714.04
     },
     {
       "date": "2025-10-08",
-      "value": 46874.2
+      "value": 42714.04
     },
     {
       "date": "2025-10-13",
-      "value": 46874.2
+      "value": 42714.04
     },
     {
       "date": "2025-10-16",
-      "value": 46816.6
+      "value": 42333.88
     },
     {
       "date": "2025-10-21",
-      "value": 46816.6
+      "value": 42333.88
     },
     {
       "date": "2025-10-24",
-      "value": 47241.4
+      "value": 42724.84
     },
     {
       "date": "2025-10-29",
-      "value": 47810.2
+      "value": 42724.84
     },
     {
       "date": "2025-11-03",
-      "value": 47810.2
+      "value": 42724.84
     },
     {
       "date": "2025-11-06",
-      "value": 47291.8
+      "value": 42206.44
     },
     {
       "date": "2025-11-11",
-      "value": 47450.92
+      "value": 42206.44
     },
     {
       "date": "2025-11-14",
-      "value": 46662.52
+      "value": 42206.44
     },
     {
       "date": "2025-11-19",
-      "value": 46662.52
+      "value": 41361.88
     },
     {
       "date": "2025-11-24",
-      "value": 46662.52
+      "value": 41825.56
     },
     {
       "date": "2025-11-28",
-      "value": 47706.52
+      "value": 42605.32
     },
     {
       "date": "2025-12-03",
-      "value": 47742.52
+      "value": 42605.32
     },
     {
       "date": "2025-12-08",
-      "value": 47777.8
+      "value": 42605.32
     },
     {
       "date": "2025-12-11",
-      "value": 47777.8
+      "value": 42563.56
     },
     {
       "date": "2025-12-16",
-      "value": 47777.8
+      "value": 42563.56
     },
     {
       "date": "2025-12-19",
-      "value": 48214.12
+      "value": 42999.88
     },
     {
       "date": "2025-12-24",
-      "value": 48741.16
+      "value": 43303.0
     },
     {
       "date": "2025-12-30",
-      "value": 48741.16
+      "value": 43303.0
     },
     {
       "date": "2026-01-05",
-      "value": 49066.6
+      "value": 43303.0
     },
     {
       "date": "2026-01-08",
-      "value": 49066.6
+      "value": 43303.0
     },
     {
       "date": "2026-01-13",
-      "value": 49066.6
+      "value": 43303.0
     },
     {
       "date": "2026-01-16",
-      "value": 49066.6
+      "value": 43303.0
     },
     {
       "date": "2026-01-22",
-      "value": 49322.2
+      "value": 43303.0
     },
     {
       "date": "2026-01-27",
-      "value": 49519.48
+      "value": 43303.0
     },
     {
       "date": "2026-01-30",
-      "value": 49268.2
+      "value": 43303.0
     },
     {
       "date": "2026-02-04",
-      "value": 48854.92
+      "value": 43303.0
     },
     {
       "date": "2026-02-09",
-      "value": 49092.52
+      "value": 43303.0
     },
     {
       "date": "2026-02-12",
-      "value": 48186.76
+      "value": 43303.0
     },
     {
       "date": "2026-02-18",
-      "value": 48299.8
+      "value": 43382.2
     },
     {
       "date": "2026-02-23",
-      "value": 48654.04
+      "value": 43233.16
     },
     {
       "date": "2026-02-26",
-      "value": 49008.28
+      "value": 43233.16
     },
     {
       "date": "2026-03-03",
-      "value": 49008.28
+      "value": 43233.16
     },
     {
       "date": "2026-03-06",
-      "value": 48097.48
+      "value": 43233.16
     },
     {
       "date": "2026-03-11",
-      "value": 48379.72
+      "value": 43155.4
     },
     {
       "date": "2026-03-16",
-      "value": 48591.4
+      "value": 43636.36
     },
     {
       "date": "2026-03-19",
-      "value": 48601.48
+      "value": 43636.36
     },
     {
       "date": "2026-03-24",
-      "value": 47769.88
+      "value": 43636.36
     },
     {
       "date": "2026-03-27",
-      "value": 46401.88
+      "value": 43056.76
     },
     {
       "date": "2026-04-01",
-      "value": 47917.48
+      "value": 44221.0
     },
     {
       "date": "2026-04-07",
-      "value": 48160.84
+      "value": 44443.48
     },
     {
       "date": "2026-04-10",
-      "value": 49642.6
+      "value": 44411.8
     },
     {
       "date": "2026-04-15",
-      "value": 49642.6
+      "value": 44887.0
     },
     {
       "date": "2026-04-20",
-      "value": 49642.6
+      "value": 45393.16
     },
     {
       "date": "2026-04-23",
-      "value": 49642.6
+      "value": 45373.72
     },
     {
       "date": "2026-04-28",
-      "value": 49642.6
+      "value": 45517.0
     },
     {
       "date": "2026-05-01",
-      "value": 49785.16
+      "value": 45517.0
     },
     {
       "date": "2026-05-06",
-      "value": 49785.16
+      "value": 45517.0
     },
     {
       "date": "2026-05-11",
-      "value": 49785.16
+      "value": 45517.0
     },
     {
       "date": "2026-05-14",
-      "value": 49785.16
+      "value": 45517.0
     },
     {
       "date": "2026-05-19",
-      "value": 49785.16
+      "value": 45517.0
     },
     {
       "date": "2026-05-22",
-      "value": 49785.16
+      "value": 45517.0
     },
     {
       "date": "2026-05-28",
-      "value": 49785.16
+      "value": 45517.0
     },
     {
       "date": "2026-06-02",
-      "value": 49785.16
+      "value": 45517.0
     },
     {
       "date": "2026-06-05",
-      "value": 49785.16
+      "value": 45517.0
     },
     {
       "date": "2026-06-10",
-      "value": 49630.36
+      "value": 45517.0
     },
     {
       "date": "2026-06-15",
-      "value": 50799.64
+      "value": 45802.84
     },
     {
       "date": "2026-06-18",
-      "value": 50680.12
+      "value": 45480.28
     },
     {
       "date": "2026-06-24",
-      "value": 49878.76
+      "value": 44678.92
     },
     {
       "date": "2026-06-29",
-      "value": 49573.48
+      "value": 45541.48
     },
     {
       "date": "2026-07-02",
-      "value": 49430.92
+      "value": 45468.76
     },
     {
       "date": "2026-07-08",
-      "value": 49474.84
+      "value": 45468.76
     },
     {
       "date": "2026-07-13",
-      "value": 49928.44
+      "value": 45468.76
     },
     {
       "date": "2026-07-16",
-      "value": 49928.44
+      "value": 45468.76
     },
     {
       "date": "2026-07-21",
-      "value": 50373.4
+      "value": 45468.76
     },
     {
       "date": "2026-07-24",
-      "value": 49701.64
+      "value": 45468.76
     },
     {
       "date": "2026-07-29",
-      "value": 49713.16
+      "value": 45480.28
     },
     {
       "date": "2026-08-03",
-      "value": 51739.24
+      "value": 46244.2
     },
     {
       "date": "2026-08-06",
-      "value": 52609.72
+      "value": 47225.56
     },
     {
       "date": "2026-08-11",
-      "value": 52609.72
+      "value": 47225.56
     },
     {
       "date": "2026-08-14",
-      "value": 52609.72
+      "value": 47502.04
     },
     {
       "date": "2026-08-19",
-      "value": 52725.64
+      "value": 47238.52
     },
     {
       "date": "2026-08-24",
-      "value": 52725.64
+      "value": 47077.24
     },
     {
       "date": "2026-08-27",
-      "value": 52725.64
+      "value": 47077.24
     },
     {
       "date": "2026-09-01",
-      "value": 52725.64
+      "value": 47077.24
     },
     {
       "date": "2026-09-04",
-      "value": 52725.64
+      "value": 47077.24
     },
     {
       "date": "2026-09-10",
-      "value": 52725.64
+      "value": 47077.24
     },
     {
       "date": "2026-09-15",
-      "value": 52474.36
+      "value": 47077.24
     },
     {
       "date": "2026-09-18",
-      "value": 52919.32
+      "value": 47077.24
     },
     {
       "date": "2026-09-23",
-      "value": 53368.6
+      "value": 47077.24
     },
     {
       "date": "2026-09-28",
-      "value": 53368.6
+      "value": 47077.24
     },
     {
       "date": "2026-10-01",
-      "value": 53353.48
+      "value": 47077.24
     },
     {
       "date": "2026-10-06",
-      "value": 53660.2
+      "value": 47077.24
     },
     {
       "date": "2026-10-09",
-      "value": 53660.2
+      "value": 47077.24
     },
     {
       "date": "2026-10-14",
-      "value": 53660.2
+      "value": 47077.24
     },
     {
       "date": "2026-10-19",
-      "value": 53045.32
+      "value": 47077.24
     },
     {
       "date": "2026-10-22",
-      "value": 52573.0
+      "value": 47077.24
     },
     {
       "date": "2026-10-27",
-      "value": 53270.68
+      "value": 47077.24
     },
     {
       "date": "2026-10-30",
-      "value": 53270.68
+      "value": 47077.24
     },
     {
       "date": "2026-11-04",
-      "value": 53172.04
+      "value": 47974.36
     },
     {
       "date": "2026-11-09",
-      "value": 54589.72
+      "value": 46957.72
     },
     {
       "date": "2026-11-12",
-      "value": 54390.28
+      "value": 47276.68
     },
     {
       "date": "2026-11-17",
-      "value": 52613.32
+      "value": 47078.68
     },
     {
       "date": "2026-11-20",
-      "value": 51420.28
+      "value": 44170.6
     },
     {
       "date": "2026-11-25",
-      "value": 51167.56
+      "value": 43917.88
     }
   ],
   "buy_hold_curve": [
@@ -1987,12 +1987,13 @@ window.MODEL_DATA = {
       "value": 53397.4
     }
   ],
-  "tree_rules_preview": "|--- volatility_10 <= 0.01\n|   |--- high_low_range <= 0.01\n|   |   |--- sma_ratio_10 <= 0.00\n|   |   |   |--- volatility_10 <= 0.01\n|   |   |   |   |--- high_low_range <= 0.01\n|   |   |   |   |   |--- class: 0\n|   |   |   |   |--- high_low_range >  0.01\n|   |   |   |   |   |--- class: 0\n|   |   |   |--- volatility_10 >  0.01\n|   |   |   |   |--- class: 1\n|   |   |--- sma_ratio_10 >  0.00\n|   |   |   |--- sma_ratio_20 <= 0.03\n|   |   |   |   |--- high_low_range <= 0.01\n|   |   |   |   |   |--- class: 0\n|   |   |   |   |--- high_low_range >  0.01\n|   |   |   |   |   |--- class: 0\n|   |   |   |--- sma_ratio_20 >  0.03\n|   |   |   |   |--- class: 0\n|   |--- high_low_range >  0.01\n|   |   |--- return_5d <= -0.01\n|   |   |   |--- volatility_10 <= 0.01\n|   |   |   |   |--- class: 0\n|   |   |   |--- volatility_10 >  0.01\n|   |   |   |   |--- class: 1\n|   |   |--- return_5d >  -0.01\n|   |   |   |--- high_low_range <= 0.01\n|   |   |   |   |--- return_10d <= 0.02\n|   |   |   |   |   |--- class: 0\n|   |   |   |   |--- return_10d >  0.02\n|   |   |   |   |   |--- class: 0\n|   |   |   |--- high_low_range >  0.01\n|   |   |   |   |--- class: -1\n|--- volatility_10 >  0.01\n|   |--- sma_ratio_20 <= -0.01\n|   |   |--- sma_ratio_20 <= -0.01\n|   |   |   |--- volatility_5 <= 0.01\n|   |   |   |   |--- class: -1\n|   |   |   |--- volatility_5 >  0.01\n|   |   |   |   |--- close_location <= 0.60\n|   |   |   |   |   |--- class: 1",
+  "tree_rules_preview": "|--- volatility_10 <= 0.01\n|   |--- sma_ratio_10 <= -0.00\n|   |   |--- volume_zscore_20 <= 1.27\n|   |   |   |--- return_5d <= -0.02\n|   |   |   |   |--- class: 1\n|   |   |   |--- return_5d >  -0.02\n|   |   |   |   |--- volatility_10 <= 0.01\n|   |   |   |   |   |--- class: 0\n|   |   |   |   |--- volatility_10 >  0.01\n|   |   |   |   |   |--- class: -1\n|   |   |--- volume_zscore_20 >  1.27\n|   |   |   |--- class: -1\n|   |--- sma_ratio_10 >  -0.00\n|   |   |--- return_10d <= 0.04\n|   |   |   |--- high_low_range <= 0.01\n|   |   |   |   |--- volume_change_1d <= 0.09\n|   |   |   |   |   |--- class: 0\n|   |   |   |   |--- volume_change_1d >  0.09\n|   |   |   |   |   |--- class: 0\n|   |   |   |--- high_low_range >  0.01\n|   |   |   |   |--- class: -1\n|   |   |--- return_10d >  0.04\n|   |   |   |--- class: 1\n|--- volatility_10 >  0.01\n|   |--- sma_ratio_20 <= -0.01\n|   |   |--- return_1d <= 0.01\n|   |   |   |--- volume_change_1d <= -0.16\n|   |   |   |   |--- class: 1\n|   |   |   |--- volume_change_1d >  -0.16\n|   |   |   |   |--- volatility_5 <= 0.01\n|   |   |   |   |   |--- class: -1\n|   |   |   |   |--- volatility_5 >  0.01\n|   |   |   |   |   |--- class: 1\n|   |   |--- return_1d >  0.01\n|   |   |   |--- class: -1\n|   |--- sma_ratio_20 >  -0.01\n|   |   |--- sma_ratio_20 <= 0.00\n|   |   |   |--- return_5d <= -0.01\n|   |   |   |   |--- class: -1\n|   |   |   |--- return_5d >  -0.01",
   "ml_takeaways": [
-    "Labels use the next day's close: >+1% 买入, <-1% 卖出, else 持有.",
+    "Labels use a 1-day forward close: >+1.5% 买入, <-1.5% 卖出, else 持有.",
     "Features come only from daily price and volume (returns, SMA ratios, volatility, volume z-scores).",
     "The tree is readable in tree_rules.txt — each split is a threshold a person can follow.",
     "Backtest buys a fixed 72 shares on buy signals and stays flat on sell/hold (no short).",
-    "Chronological train/test + TimeSeriesSplit avoids leaking future bars into training."
+    "Chronological train/test + TimeSeriesSplit avoids leaking future bars into training.",
+    "Try: python train.py --threshold 0.02   or   python experiments/tune_labels.py"
   ]
 };

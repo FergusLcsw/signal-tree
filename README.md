@@ -6,15 +6,23 @@ view for **SPY**, then backtests a fixed **72-share** long/flat rule.
 
 ## Strategy rule
 
-| Next day's close vs today | Label |
+| Forward close vs today (default: **next day**, ±**1.5%**) | Label |
 |---|---|
-| Up more than **1%** | **买入** (buy) |
-| Down more than **1%** | **卖出** (sell) |
+| Up more than the threshold | **买入** (buy) |
+| Down more than the threshold | **卖出** (sell) |
 | Anything in between | **持有** (hold) |
 
 - Features: **daily price and volume only** (returns, SMA ratios, volatility, volume z-scores, ranges).
 - The fitted tree is exported as human-readable splits in `outputs/tree_rules.txt`.
 - Backtest: on a buy signal hold **72 shares**; on sell/hold stay flat (no short).
+
+Tune labels (accuracy vs trading metrics):
+
+```bash
+python experiments/tune_labels.py
+python train.py --horizon 1 --threshold 0.015
+python train.py --horizon 1 --threshold 0.02
+```
 
 ## What you will learn
 
@@ -74,7 +82,7 @@ python paper_dashboard.py         # local account web UI → http://127.0.0.1:87
 ## Pipeline
 
 1. **Data** — daily SPY bars via **Alpaca Market Data** (same key/secret; history depth depends on your data subscription)
-2. **Labels** — next-day return: `> +1%` → 买入, `< -1%` → 卖出, else 持有
+2. **Labels** — forward return (default next-day ±1.5%): above → 买入, below → 卖出, else 持有
 3. **Features** — price/volume only (no external fundamentals)
 4. **Model** — `sklearn.tree.DecisionTreeClassifier`
 5. **Backtest** — test window only; buy → hold 72 shares next day, else flat

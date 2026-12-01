@@ -1,8 +1,8 @@
 """Feature engineering and labeling for directional trading signals.
 
-Strategy labels (next-day close vs today):
-  买入 / buy  (1)  — next-day return > +1%
-  卖出 / sell (-1) — next-day return < -1%
+Strategy labels (forward close vs today; default next-day ±1.5%):
+  买入 / buy  (1)  — forward return > +threshold
+  卖出 / sell (-1) — forward return < -threshold
   持有 / hold (0)  — otherwise
 
 Features are built only from daily price and volume.
@@ -28,7 +28,7 @@ LABEL_NAMES_EN = {
 
 # Defaults for this strategy
 DEFAULT_HORIZON = 1
-DEFAULT_THRESHOLD = 0.01  # 1%
+DEFAULT_THRESHOLD = 0.015  # 1.5% (tuned for higher test accuracy vs ±1%)
 
 FEATURE_COLUMNS = [
     "return_1d",

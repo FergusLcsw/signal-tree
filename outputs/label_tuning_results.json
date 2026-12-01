@@ -1,0 +1,196 @@
+{
+  "ticker": "SPY",
+  "shares": 72,
+  "candidates": [
+    {
+      "horizon_days": 1,
+      "threshold": 0.01,
+      "threshold_pct": 1.0,
+      "n_rows": 2724,
+      "label_counts": {
+        "hold": 2082,
+        "buy": 349,
+        "sell": 293
+      },
+      "train_accuracy": 0.5781,
+      "train_macro_f1": 0.4725,
+      "test_accuracy": 0.4714,
+      "test_macro_f1": 0.3568,
+      "cv_macro_f1_mean": 0.3516,
+      "backtest_total_return": 0.3574,
+      "buy_hold_return": 0.4475,
+      "backtest_sharpe": 1.1393,
+      "backtest_max_drawdown": -0.066,
+      "time_in_market": 0.326
+    },
+    {
+      "horizon_days": 1,
+      "threshold": 0.015,
+      "threshold_pct": 1.5,
+      "n_rows": 2724,
+      "label_counts": {
+        "hold": 2402,
+        "sell": 167,
+        "buy": 155
+      },
+      "train_accuracy": 0.5786,
+      "train_macro_f1": 0.425,
+      "test_accuracy": 0.511,
+      "test_macro_f1": 0.3192,
+      "cv_macro_f1_mean": 0.3226,
+      "backtest_total_return": 0.1961,
+      "buy_hold_return": 0.4475,
+      "backtest_sharpe": 0.6264,
+      "backtest_max_drawdown": -0.0869,
+      "time_in_market": 0.2188
+    },
+    {
+      "horizon_days": 1,
+      "threshold": 0.02,
+      "threshold_pct": 2.0,
+      "n_rows": 2724,
+      "label_counts": {
+        "hold": 2564,
+        "sell": 92,
+        "buy": 68
+      },
+      "train_accuracy": 0.6202,
+      "train_macro_f1": 0.392,
+      "test_accuracy": 0.6182,
+      "test_macro_f1": 0.3167,
+      "cv_macro_f1_mean": 0.3087,
+      "backtest_total_return": 0.228,
+      "buy_hold_return": 0.4475,
+      "backtest_sharpe": 0.8814,
+      "backtest_max_drawdown": -0.1078,
+      "time_in_market": 0.1557
+    },
+    {
+      "horizon_days": 3,
+      "threshold": 0.01,
+      "threshold_pct": 1.0,
+      "n_rows": 2724,
+      "label_counts": {
+        "hold": 1467,
+        "buy": 747,
+        "sell": 510
+      },
+      "train_accuracy": 0.5262,
+      "train_macro_f1": 0.5033,
+      "test_accuracy": 0.4082,
+      "test_macro_f1": 0.3845,
+      "cv_macro_f1_mean": 0.3795,
+      "backtest_total_return": 0.0625,
+      "buy_hold_return": 0.4475,
+      "backtest_sharpe": 0.2709,
+      "backtest_max_drawdown": -0.1386,
+      "time_in_market": 0.3348
+    },
+    {
+      "horizon_days": 3,
+      "threshold": 0.015,
+      "threshold_pct": 1.5,
+      "n_rows": 2724,
+      "label_counts": {
+        "hold": 1953,
+        "buy": 438,
+        "sell": 333
+      },
+      "train_accuracy": 0.5433,
+      "train_macro_f1": 0.4725,
+      "test_accuracy": 0.4714,
+      "test_macro_f1": 0.3775,
+      "cv_macro_f1_mean": 0.3425,
+      "backtest_total_return": 0.3038,
+      "buy_hold_return": 0.4475,
+      "backtest_sharpe": 0.9454,
+      "backtest_max_drawdown": -0.1648,
+      "time_in_market": 0.3862
+    },
+    {
+      "horizon_days": 5,
+      "threshold": 0.01,
+      "threshold_pct": 1.0,
+      "n_rows": 2724,
+      "label_counts": {
+        "hold": 1174,
+        "buy": 981,
+        "sell": 569
+      },
+      "train_accuracy": 0.4953,
+      "train_macro_f1": 0.4809,
+      "test_accuracy": 0.373,
+      "test_macro_f1": 0.368,
+      "cv_macro_f1_mean": 0.3597,
+      "backtest_total_return": 0.0875,
+      "buy_hold_return": 0.4475,
+      "backtest_sharpe": 0.4262,
+      "backtest_max_drawdown": -0.1031,
+      "time_in_market": 0.2452
+    },
+    {
+      "horizon_days": 5,
+      "threshold": 0.015,
+      "threshold_pct": 1.5,
+      "n_rows": 2724,
+      "label_counts": {
+        "hold": 1637,
+        "buy": 673,
+        "sell": 414
+      },
+      "train_accuracy": 0.5022,
+      "train_macro_f1": 0.4691,
+      "test_accuracy": 0.3789,
+      "test_macro_f1": 0.3497,
+      "cv_macro_f1_mean": 0.3335,
+      "backtest_total_return": 0.2668,
+      "buy_hold_return": 0.4475,
+      "backtest_sharpe": 0.8015,
+      "backtest_max_drawdown": -0.1384,
+      "time_in_market": 0.2599
+    },
+    {
+      "horizon_days": 5,
+      "threshold": 0.005,
+      "threshold_pct": 0.5,
+      "n_rows": 2724,
+      "label_counts": {
+        "buy": 1324,
+        "sell": 760,
+        "hold": 640
+      },
+      "train_accuracy": 0.4464,
+      "train_macro_f1": 0.4488,
+      "test_accuracy": 0.37,
+      "test_macro_f1": 0.3685,
+      "cv_macro_f1_mean": 0.3518,
+      "backtest_total_return": 0.294,
+      "buy_hold_return": 0.4475,
+      "backtest_sharpe": 1.5396,
+      "backtest_max_drawdown": -0.0448,
+      "time_in_market": 0.2423
+    }
+  ],
+  "best_by_test_accuracy": {
+    "horizon_days": 1,
+    "threshold": 0.02,
+    "threshold_pct": 2.0,
+    "n_rows": 2724,
+    "label_counts": {
+      "hold": 2564,
+      "sell": 92,
+      "buy": 68
+    },
+    "train_accuracy": 0.6202,
+    "train_macro_f1": 0.392,
+    "test_accuracy": 0.6182,
+    "test_macro_f1": 0.3167,
+    "cv_macro_f1_mean": 0.3087,
+    "backtest_total_return": 0.228,
+    "buy_hold_return": 0.4475,
+    "backtest_sharpe": 0.8814,
+    "backtest_max_drawdown": -0.1078,
+    "time_in_market": 0.1557
+  },
+  "note": "Higher test accuracy does not always mean better trading results; compare return, Sharpe, and drawdown too."
+}

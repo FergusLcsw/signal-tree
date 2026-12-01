@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Train a Decision Tree on next-day ±1% 买入/卖出/持有 labels and backtest 72 shares."""
+"""Train a Decision Tree on next-day 买入/卖出/持有 labels and backtest 72 shares."""
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -30,8 +31,6 @@ from src.model import save_model, train_decision_tree
 load_env()
 
 TICKER = "SPY"
-HORIZON = DEFAULT_HORIZON          # next day's close
-THRESHOLD = DEFAULT_THRESHOLD      # ±1%
 SHARES = 72                        # fixed size for backtest fills
 MAX_DEPTH = 5
 MIN_SAMPLES_LEAF = 40
@@ -53,21 +52,35 @@ def _downsample_series(series: pd.Series, max_points: int = 180) -> list[dict]:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Train SPY decision-tree strategy")
+    parser.add_argument("--horizon", type=int, default=DEFAULT_HORIZON, help="Forward days for label")
+    parser.add_argument(
+        "--threshold",
+        type=float,
+        default=DEFAULT_THRESHOLD,
+        help="Abs return threshold for 买入/卖出 (e.g. 0.015 = ±1.5%)",
+    )
+    parser.add_argument("--shares", type=int, default=SHARES)
+    parser.add_argument("--max-depth", type=int, default=MAX_DEPTH)
+    parser.add_argument("--min-samples-leaf", type=int, default=MIN_SAMPLES_LEAF)
+    args = parser.parse_args()
+
+    horizon = args.horizon
+    threshold = args.threshold
+    shares = args.shares
+
     OUTPUTS.mkdir(parents=True, exist_ok=True)
     cache = OUTPUTS / f"{TICKER}_ohlcv.csv"
-    # Refresh bars so training uses current data
-    if cache.exists():
-        cache.unlink()
 
     print(f"Fetching {TICKER} daily bars from Alpaca Market Data...")
     ohlcv = fetch_ohlcv(TICKER, start="2015-01-01", cache_path=cache, force_refresh=True)
     print(f"  bars: {len(ohlcv)}  range: {ohlcv.index.min().date()} → {ohlcv.index.max().date()}")
 
     print(
-        f"Labels: next-day close ±{THRESHOLD:.0%} → "
+        f"Labels: {horizon}-day forward close ±{threshold:.1%} → "
         f"{LABEL_NAMES[1]}/buy, {LABEL_NAMES[-1]}/sell, {LABEL_NAMES[0]}/hold"
     )
-    X, y, prices = prepare_dataset(ohlcv, horizon=HORIZON, threshold=THRESHOLD)
+    X, y, prices = prepare_dataset(ohlcv, horizon=horizon, threshold=threshold)
     print(f"Dataset: {len(X)} rows, {X.shape[1]} price/volume features")
     print("Label distribution:")
     counts = y.value_counts().sort_index()
@@ -77,8 +90,8 @@ def main() -> None:
     result = train_decision_tree(
         X,
         y,
-        max_depth=MAX_DEPTH,
-        min_samples_leaf=MIN_SAMPLES_LEAF,
+        max_depth=args.max_depth,
+        min_samples_leaf=args.min_samples_leaf,
     )
     print("\n=== Train metrics ===")
     print(f"accuracy={result.train_metrics['accuracy']:.3f}  macro_f1={result.train_metrics['macro_f1']:.3f}")
@@ -89,8 +102,8 @@ def main() -> None:
     print(result.test_metrics["report"])
 
     test_close = prices.loc[result.test_index, "close"]
-    bt = run_backtest(test_close, result.y_pred, shares=SHARES)
-    print(f"\n=== Backtest (test window, {SHARES} shares, long/flat) ===")
+    bt = run_backtest(test_close, result.y_pred, shares=shares)
+    print(f"\n=== Backtest (test window, {shares} shares, long/flat) ===")
     for k, v in bt.metrics.items():
         if isinstance(v, float):
             print(f"  {k}: {v:.4f}")
@@ -106,8 +119,8 @@ def main() -> None:
     axes[0].set_xlabel("Importance")
 
     axes[1].plot(bt.equity_curve.index, bt.equity_curve.values, label="Decision Tree", color="#0f766e")
-    axes[1].plot(bt.buy_hold.index, bt.buy_hold.values, label=f"Buy & Hold ({SHARES} sh)", color="#94a3b8", linestyle="--")
-    axes[1].set_title(f"{TICKER} equity — next-day ±1%, {SHARES} shares")
+    axes[1].plot(bt.buy_hold.index, bt.buy_hold.values, label=f"Buy & Hold ({shares} sh)", color="#94a3b8", linestyle="--")
+    axes[1].set_title(f"{TICKER} equity — {horizon}d ±{threshold:.1%}, {shares} shares")
     axes[1].set_ylabel("Equity ($)")
     axes[1].legend()
     fig.tight_layout()
@@ -127,13 +140,13 @@ def main() -> None:
         "ticker": TICKER,
         "strategy": {
             "description": (
-                "Decision tree classifies next-day move using daily price & volume only. "
-                f"Next close up >{THRESHOLD:.0%} → 买入/buy; down >{THRESHOLD:.0%} → 卖出/sell; else 持有/hold. "
-                f"Backtest trades a fixed {SHARES} shares when signal is buy (else flat)."
+                "Decision tree classifies forward close move using daily price & volume only. "
+                f"{horizon}-day close up >{threshold:.1%} → 买入/buy; down >{threshold:.1%} → 卖出/sell; else 持有/hold. "
+                f"Backtest trades a fixed {shares} shares when signal is buy (else flat)."
             ),
-            "horizon_days": HORIZON,
-            "threshold": THRESHOLD,
-            "shares": SHARES,
+            "horizon_days": horizon,
+            "threshold": threshold,
+            "shares": shares,
             "labels": {
                 "buy": "买入",
                 "hold": "持有",
@@ -141,11 +154,11 @@ def main() -> None:
             },
             "feature_source": "daily price and volume only",
         },
-        "horizon_days": HORIZON,
-        "threshold": THRESHOLD,
-        "shares": SHARES,
-        "max_depth": MAX_DEPTH,
-        "min_samples_leaf": MIN_SAMPLES_LEAF,
+        "horizon_days": horizon,
+        "threshold": threshold,
+        "shares": shares,
+        "max_depth": args.max_depth,
+        "min_samples_leaf": args.min_samples_leaf,
         "n_rows": int(len(X)),
         "date_start": str(X.index.min().date()),
         "date_end": str(X.index.max().date()),
@@ -181,11 +194,12 @@ def main() -> None:
         "buy_hold_curve": _downsample_series(bt.buy_hold),
         "tree_rules_preview": "\n".join(result.tree_rules.splitlines()[:40]),
         "ml_takeaways": [
-            "Labels use the next day's close: >+1% 买入, <-1% 卖出, else 持有.",
+            f"Labels use a {horizon}-day forward close: >+{threshold:.1%} 买入, <-{threshold:.1%} 卖出, else 持有.",
             "Features come only from daily price and volume (returns, SMA ratios, volatility, volume z-scores).",
             "The tree is readable in tree_rules.txt — each split is a threshold a person can follow.",
-            "Backtest buys a fixed 72 shares on buy signals and stays flat on sell/hold (no short).",
+            f"Backtest buys a fixed {shares} shares on buy signals and stays flat on sell/hold (no short).",
             "Chronological train/test + TimeSeriesSplit avoids leaking future bars into training.",
+            "Try: python train.py --threshold 0.02   or   python experiments/tune_labels.py",
         ],
     }
 
