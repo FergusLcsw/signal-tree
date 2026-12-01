@@ -43,8 +43,8 @@ DEFAULT_SHARES = 72
 
 
 class AlpacaClient:
-    def __init__(self, key: str, secret: str, base_url: str = DEFAULT_BASE):
-        self.base_url = base_url.rstrip("/")
+    def __init__(self, key: str, secret: str, base_url: str | None = None):
+        self.base_url = (base_url or alpaca_trade_base()).rstrip("/")
         self.session = requests.Session()
         self.session.headers.update(
             {
