@@ -11,9 +11,7 @@ from urllib.request import Request, urlopen
 
 import pandas as pd
 
-from src.config import load_env, require_alpaca_creds
-
-DEFAULT_DATA_URL = "https://data.alpaca.markets/v2"
+from src.config import alpaca_data_base, require_alpaca_creds
 
 
 def _creds() -> tuple[str, str]:
@@ -21,8 +19,7 @@ def _creds() -> tuple[str, str]:
 
 
 def _data_base() -> str:
-    load_env()
-    return os.environ.get("ALPACA_DATA_URL", DEFAULT_DATA_URL).rstrip("/")
+    return alpaca_data_base()
 
 
 def _iso_day(value: str | date | datetime | None, *, end_of_day: bool = False) -> str | None:

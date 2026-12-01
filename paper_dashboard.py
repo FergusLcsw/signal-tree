@@ -25,10 +25,9 @@ from urllib.request import Request, urlopen
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-from src.config import load_env, require_alpaca_creds
+from src.config import alpaca_trade_base, load_env, require_alpaca_creds
 
 WEB = ROOT / "web"
-DEFAULT_BASE = "https://paper-api.alpaca.markets/v2"
 HOST = "127.0.0.1"
 PORT = 8765
 
@@ -36,8 +35,7 @@ PORT = 8765
 def _creds() -> tuple[str, str, str]:
     load_env()
     key, secret = require_alpaca_creds()
-    base = os.environ.get("ALPACA_BASE_URL", DEFAULT_BASE).rstrip("/")
-    return key, secret, base
+    return key, secret, alpaca_trade_base()
 
 
 def alpaca_get(path: str):

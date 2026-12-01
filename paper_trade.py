@@ -31,7 +31,7 @@ import requests
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-from src.config import load_env
+from src.config import alpaca_trade_base, load_env
 from src.data import fetch_ohlcv
 from src.features import build_features
 
@@ -39,7 +39,6 @@ load_env()
 
 LABEL_MAP = {-1: "sell", 0: "hold", 1: "buy"}
 LABEL_MAP_ZH = {-1: "卖出", 0: "持有", 1: "买入"}
-DEFAULT_BASE = "https://paper-api.alpaca.markets/v2"
 DEFAULT_SHARES = 72
 
 
@@ -256,12 +255,14 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    key = os.environ.get("ALPACA_API_KEY") or os.environ.get("APCA_API_KEY_ID")
-    secret = os.environ.get("ALPACA_API_SECRET") or os.environ.get("APCA_API_SECRET_KEY")
-    base = os.environ.get("ALPACA_BASE_URL", DEFAULT_BASE)
-    if not key or not secret:
-        print("Missing ALPACA_API_KEY / ALPACA_API_SECRET", file=sys.stderr)
+    from src.config import require_alpaca_creds
+
+    try:
+        key, secret = require_alpaca_creds()
+    except RuntimeError as e:
+        print(e, file=sys.stderr)
         return 2
+    base = alpaca_trade_base()
     if not args.model.exists():
         print(f"Model not found: {args.model}", file=sys.stderr)
         return 2
