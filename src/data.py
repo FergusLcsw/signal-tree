@@ -11,21 +11,17 @@ from urllib.request import Request, urlopen
 
 import pandas as pd
 
+from src.config import load_env, require_alpaca_creds
+
 DEFAULT_DATA_URL = "https://data.alpaca.markets/v2"
 
 
 def _creds() -> tuple[str, str]:
-    key = os.environ.get("ALPACA_API_KEY") or os.environ.get("APCA_API_KEY_ID")
-    secret = os.environ.get("ALPACA_API_SECRET") or os.environ.get("APCA_API_SECRET_KEY")
-    if not key or not secret:
-        raise RuntimeError(
-            "Alpaca market data requires ALPACA_API_KEY and ALPACA_API_SECRET "
-            "(same key/secret as the paper account)."
-        )
-    return key, secret
+    return require_alpaca_creds()
 
 
 def _data_base() -> str:
+    load_env()
     return os.environ.get("ALPACA_DATA_URL", DEFAULT_DATA_URL).rstrip("/")
 
 

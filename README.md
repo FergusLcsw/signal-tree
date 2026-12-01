@@ -33,10 +33,9 @@ view for **SPY**, then backtests a fixed **72-share** long/flat rule.
 ```bash
 pip install -r requirements.txt
 
-# Alpaca key/secret required for historical bars (Market Data API)
-export ALPACA_API_KEY='PK...'
-export ALPACA_API_SECRET='...'
-# optional: export ALPACA_DATA_URL='https://data.alpaca.markets/v2'
+# One-time: save credentials locally (gitignored — do NOT hardcode into .py)
+copy .env.example .env
+# then edit .env and put your real ALPACA_API_KEY / ALPACA_API_SECRET
 
 python train.py
 ```
@@ -64,16 +63,8 @@ Use a **paper** API key + secret. Do **not** commit keys; put them in the enviro
 
 ```bash
 pip install -r requirements.txt
-
-# Linux/macOS:
-export ALPACA_API_KEY='PK...'
-export ALPACA_API_SECRET='...'
-export ALPACA_BASE_URL='https://paper-api.alpaca.markets/v2'
-
-# Windows PowerShell:
-# $env:ALPACA_API_KEY="PK..."
-# $env:ALPACA_API_SECRET="..."
-# $env:ALPACA_BASE_URL="https://paper-api.alpaca.markets/v2"
+copy .env.example .env
+# edit .env once with your key/secret (gitignored)
 
 python paper_trade.py --dry-run   # signal only (default size: 72 shares)
 python paper_trade.py             # place paper order for 72 shares if 买入

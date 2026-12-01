@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 from src.backtest import run_backtest
+from src.config import load_env
 from src.data import fetch_ohlcv
 from src.features import (
     DEFAULT_HORIZON,
@@ -25,6 +26,8 @@ from src.features import (
     prepare_dataset,
 )
 from src.model import save_model, train_decision_tree
+
+load_env()
 
 TICKER = "SPY"
 HORIZON = DEFAULT_HORIZON          # next day's close

@@ -2,12 +2,10 @@
 """
 Local web dashboard for an Alpaca PAPER account.
 
-Uses key/secret from environment only (never put them in the browser):
+Loads key/secret from a local gitignored `.env` (or from the environment).
+Never put secrets in the browser or in committed .py files.
 
-  set ALPACA_API_KEY=...
-  set ALPACA_API_SECRET=...
-  set ALPACA_BASE_URL=https://paper-api.alpaca.markets/v2
-
+  copy .env.example .env   # once, then edit with your key/secret
   python paper_dashboard.py
 
 Then open http://127.0.0.1:8765/
@@ -25,6 +23,10 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+
+from src.config import load_env, require_alpaca_creds
+
 WEB = ROOT / "web"
 DEFAULT_BASE = "https://paper-api.alpaca.markets/v2"
 HOST = "127.0.0.1"
@@ -32,11 +34,9 @@ PORT = 8765
 
 
 def _creds() -> tuple[str, str, str]:
-    key = os.environ.get("ALPACA_API_KEY") or os.environ.get("APCA_API_KEY_ID")
-    secret = os.environ.get("ALPACA_API_SECRET") or os.environ.get("APCA_API_SECRET_KEY")
+    load_env()
+    key, secret = require_alpaca_creds()
     base = os.environ.get("ALPACA_BASE_URL", DEFAULT_BASE).rstrip("/")
-    if not key or not secret:
-        raise RuntimeError("Set ALPACA_API_KEY and ALPACA_API_SECRET first")
     return key, secret, base
 
 
@@ -127,14 +127,6 @@ def main() -> int:
         _creds()
     except RuntimeError as e:
         print(e, file=sys.stderr)
-        print(
-            "Example (Windows CMD):\n"
-            "  set ALPACA_API_KEY=...\n"
-            "  set ALPACA_API_SECRET=...\n"
-            "  set ALPACA_BASE_URL=https://paper-api.alpaca.markets/v2\n"
-            "  python paper_dashboard.py",
-            file=sys.stderr,
-        )
         return 2
 
     handler = partial(Handler, directory=str(WEB))

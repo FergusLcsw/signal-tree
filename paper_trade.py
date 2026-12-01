@@ -31,8 +31,11 @@ import requests
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
+from src.config import load_env
 from src.data import fetch_ohlcv
 from src.features import build_features
+
+load_env()
 
 LABEL_MAP = {-1: "sell", 0: "hold", 1: "buy"}
 LABEL_MAP_ZH = {-1: "卖出", 0: "持有", 1: "买入"}
