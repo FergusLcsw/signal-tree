@@ -302,6 +302,13 @@ main {
   display: block;
 }
 
+.chart-panel .report-img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 0.5rem;
+}
+
 .chart-panel.tall canvas {
   max-height: 420px;
 }

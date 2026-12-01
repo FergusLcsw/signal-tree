@@ -28,8 +28,8 @@
         <p class="eyebrow">Machine learning · Decision Tree</p>
         <h1 class="brand">Signal Tree</h1>
         <p class="lede">
-          A readable Decision Tree on daily price &amp; volume: next-day move
-          &gt;1% is 买入, &lt;−1% is 卖出, else 持有 — backtested at 72 shares.
+          Alpaca daily SPY bars → readable Decision Tree: forward close
+          up is 买入, down is 卖出, else 持有 — backtested at 72 shares.
         </p>
         <div class="cta-row">
           <a class="btn primary" href="#results">See results</a>
@@ -72,6 +72,15 @@
           <p id="equity-caption"></p>
         </div>
         <div class="chart-panel">
+          <img
+            id="training-report"
+            class="report-img"
+            src="./training_report.png"
+            alt="Alpaca SPY backtest: feature importance and 72-share equity curve"
+          />
+          <p class="note" id="report-note"></p>
+        </div>
+        <div class="chart-panel" style="margin-top: 1rem">
           <canvas id="equity-chart" width="960" height="360"></canvas>
           <div class="legend" id="equity-legend"></div>
         </div>

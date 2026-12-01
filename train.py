@@ -124,8 +124,12 @@ def main() -> None:
     axes[1].set_ylabel("Equity ($)")
     axes[1].legend()
     fig.tight_layout()
-    fig.savefig(OUTPUTS / "training_report.png", dpi=140)
+    report_png = OUTPUTS / "training_report.png"
+    fig.savefig(report_png, dpi=140)
     plt.close(fig)
+    # Keep the static web UI image in sync
+    web_report = ROOT / "web" / "training_report.png"
+    web_report.write_bytes(report_png.read_bytes())
 
     label_counts = {
         LABEL_NAMES_EN.get(int(k), str(k)): int(v) for k, v in y.value_counts().items()

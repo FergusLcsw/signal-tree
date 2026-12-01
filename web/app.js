@@ -32,7 +32,13 @@
     `in market ${pct(D.backtest.time_in_market)} of days.`;
 
   document.getElementById("equity-caption").textContent =
-    `SPY daily · ${shares} shares · ${D.test_start} to ${D.test_end}`;
+    `Alpaca SPY daily · ${shares} shares · ±${pct(D.threshold)} · ${D.test_start} to ${D.test_end}`;
+  const reportNote = document.getElementById("report-note");
+  if (reportNote) {
+    reportNote.textContent =
+      `Training report from Alpaca bars (1d ±${pct(D.threshold)}, ${shares} shares). ` +
+      `Strategy final equity ≈ ${money(D.backtest.final_equity)} vs buy & hold ≈ ${money(D.backtest.buy_hold_final)}.`;
+  }
 
   document.getElementById("equity-legend").innerHTML = `
     <span><i class="swatch" style="background:var(--line-a)"></i>Decision Tree</span>
