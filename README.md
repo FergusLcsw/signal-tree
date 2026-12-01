@@ -32,6 +32,12 @@ view for **SPY**, then backtests a fixed **72-share** long/flat rule.
 
 ```bash
 pip install -r requirements.txt
+
+# Alpaca key/secret required for historical bars (Market Data API)
+export ALPACA_API_KEY='PK...'
+export ALPACA_API_SECRET='...'
+# optional: export ALPACA_DATA_URL='https://data.alpaca.markets/v2'
+
 python train.py
 ```
 
@@ -76,7 +82,7 @@ python paper_dashboard.py         # local account web UI → http://127.0.0.1:87
 
 ## Pipeline
 
-1. **Data** — daily SPY bars via Yahoo Finance (`2015 → present`)
+1. **Data** — daily SPY bars via **Alpaca Market Data** (same key/secret; history depth depends on your data subscription)
 2. **Labels** — next-day return: `> +1%` → 买入, `< -1%` → 卖出, else 持有
 3. **Features** — price/volume only (no external fundamentals)
 4. **Model** — `sklearn.tree.DecisionTreeClassifier`
@@ -96,7 +102,7 @@ train.py              # train + backtest entrypoint
 paper_trade.py        # Alpaca paper verification (72 shares by default)
 paper_dashboard.py    # local web view of the paper account
 .env.example          # template for Alpaca env vars (no real secrets)
-src/data.py           # download + cache OHLCV
+src/data.py           # Alpaca Market Data download + cache OHLCV
 src/features.py       # price/volume features + 买入/持有/卖出 labels
 src/model.py          # train / CV / metrics
 src/backtest.py       # fixed-share long/flat equity simulation

@@ -56,8 +56,8 @@ def main() -> None:
     if cache.exists():
         cache.unlink()
 
-    print(f"Fetching {TICKER} daily bars...")
-    ohlcv = fetch_ohlcv(TICKER, start="2015-01-01", cache_path=cache)
+    print(f"Fetching {TICKER} daily bars from Alpaca Market Data...")
+    ohlcv = fetch_ohlcv(TICKER, start="2015-01-01", cache_path=cache, force_refresh=True)
     print(f"  bars: {len(ohlcv)}  range: {ohlcv.index.min().date()} → {ohlcv.index.max().date()}")
 
     print(

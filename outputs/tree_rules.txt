@@ -1,70 +1,55 @@
 |--- volatility_10 <= 0.01
-|   |--- return_5d <= -0.00
-|   |   |--- return_5d <= -0.01
-|   |   |   |--- volatility_5 <= 0.01
+|   |--- high_low_range <= 0.01
+|   |   |--- sma_ratio_10 <= 0.00
+|   |   |   |--- volatility_10 <= 0.01
+|   |   |   |   |--- high_low_range <= 0.01
+|   |   |   |   |   |--- class: 0
+|   |   |   |   |--- high_low_range >  0.01
+|   |   |   |   |   |--- class: 0
+|   |   |   |--- volatility_10 >  0.01
 |   |   |   |   |--- class: 1
-|   |   |   |--- volatility_5 >  0.01
+|   |   |--- sma_ratio_10 >  0.00
+|   |   |   |--- sma_ratio_20 <= 0.03
+|   |   |   |   |--- high_low_range <= 0.01
+|   |   |   |   |   |--- class: 0
+|   |   |   |   |--- high_low_range >  0.01
+|   |   |   |   |   |--- class: 0
+|   |   |   |--- sma_ratio_20 >  0.03
 |   |   |   |   |--- class: 0
+|   |--- high_low_range >  0.01
+|   |   |--- return_5d <= -0.01
+|   |   |   |--- volatility_10 <= 0.01
+|   |   |   |   |--- class: 0
+|   |   |   |--- volatility_10 >  0.01
+|   |   |   |   |--- class: 1
 |   |   |--- return_5d >  -0.01
 |   |   |   |--- high_low_range <= 0.01
-|   |   |   |   |--- class: 0
+|   |   |   |   |--- return_10d <= 0.02
+|   |   |   |   |   |--- class: 0
+|   |   |   |   |--- return_10d >  0.02
+|   |   |   |   |   |--- class: 0
 |   |   |   |--- high_low_range >  0.01
 |   |   |   |   |--- class: -1
-|   |--- return_5d >  -0.00
-|   |   |--- high_low_range <= 0.01
-|   |   |   |--- return_10d <= 0.01
-|   |   |   |   |--- return_1d <= -0.00
-|   |   |   |   |   |--- class: -1
-|   |   |   |   |--- return_1d >  -0.00
-|   |   |   |   |   |--- class: 0
-|   |   |   |--- return_10d >  0.01
-|   |   |   |   |--- volume_change_1d <= -0.31
-|   |   |   |   |   |--- class: 0
-|   |   |   |   |--- volume_change_1d >  -0.31
-|   |   |   |   |   |--- class: 0
-|   |   |--- high_low_range >  0.01
-|   |   |   |--- close_location <= 0.66
-|   |   |   |   |--- class: 0
-|   |   |   |--- close_location >  0.66
-|   |   |   |   |--- class: 0
 |--- volatility_10 >  0.01
-|   |--- high_low_range <= 0.01
-|   |   |--- sma_ratio_10 <= 0.01
-|   |   |   |--- close_location <= 0.54
+|   |--- sma_ratio_20 <= -0.01
+|   |   |--- sma_ratio_20 <= -0.01
+|   |   |   |--- volatility_5 <= 0.01
+|   |   |   |   |--- class: -1
+|   |   |   |--- volatility_5 >  0.01
+|   |   |   |   |--- close_location <= 0.60
+|   |   |   |   |   |--- class: 1
+|   |   |   |   |--- close_location >  0.60
+|   |   |   |   |   |--- class: -1
+|   |   |--- sma_ratio_20 >  -0.01
+|   |   |   |--- class: -1
+|   |--- sma_ratio_20 >  -0.01
+|   |   |--- sma_ratio_10 <= -0.00
+|   |   |   |--- class: -1
+|   |   |--- sma_ratio_10 >  -0.00
+|   |   |   |--- return_5d <= -0.00
 |   |   |   |   |--- class: 1
-|   |   |   |--- close_location >  0.54
-|   |   |   |   |--- class: 1
-|   |   |--- sma_ratio_10 >  0.01
-|   |   |   |--- high_low_range <= 0.01
-|   |   |   |   |--- volume_change_1d <= -0.22
-|   |   |   |   |   |--- class: 0
-|   |   |   |   |--- volume_change_1d >  -0.22
-|   |   |   |   |   |--- class: 0
-|   |   |   |--- high_low_range >  0.01
-|   |   |   |   |--- volume_zscore_20 <= -0.77
+|   |   |   |--- return_5d >  -0.00
+|   |   |   |   |--- return_10d <= 0.03
 |   |   |   |   |   |--- class: 1
-|   |   |   |   |--- volume_zscore_20 >  -0.77
-|   |   |   |   |   |--- class: 0
-|   |--- high_low_range >  0.01
-|   |   |--- sma_ratio_20 <= 0.00
-|   |   |   |--- return_10d <= -0.02
-|   |   |   |   |--- volume_zscore_20 <= -0.17
-|   |   |   |   |   |--- class: 1
-|   |   |   |   |--- volume_zscore_20 >  -0.17
-|   |   |   |   |   |--- class: 1
-|   |   |   |--- return_10d >  -0.02
-|   |   |   |   |--- sma_ratio_5 <= 0.01
+|   |   |   |   |--- return_10d >  0.03
 |   |   |   |   |   |--- class: -1
-|   |   |   |   |--- sma_ratio_5 >  0.01
-|   |   |   |   |   |--- class: -1
-|   |   |--- sma_ratio_20 >  0.00
-|   |   |   |--- return_10d <= 0.02
-|   |   |   |   |--- return_5d <= 0.01
-|   |   |   |   |   |--- class: 1
-|   |   |   |   |--- return_5d >  0.01
-|   |   |   |   |   |--- class: 1
-|   |   |   |--- return_10d >  0.02
-|   |   |   |   |--- high_low_range <= 0.01
-|   |   |   |   |   |--- class: -1
-|   |   |   |   |--- high_low_range >  0.01
-|   |   |   |   |   |--- class: 1

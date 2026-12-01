@@ -102,10 +102,10 @@ def load_model(path: Path):
 
 
 def latest_signal(ticker: str, model, feature_names: list[str], cache: Path) -> dict:
-    # Refresh bars (ignore stale cache for live signal)
-    if cache.exists():
-        cache.unlink()
-    ohlcv = fetch_ohlcv(ticker, start="2015-01-01", cache_path=cache)
+    # Refresh bars from Alpaca Market Data (ignore stale cache)
+    ohlcv = fetch_ohlcv(
+        ticker, start="2015-01-01", cache_path=cache, force_refresh=True
+    )
     feats = build_features(ohlcv).dropna()
     if feats.empty:
         raise RuntimeError("No feature rows available")
