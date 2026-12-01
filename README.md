@@ -29,6 +29,39 @@ Artifacts land in `outputs/`:
 - `tree_rules.txt` — human-readable split rules
 - `SPY_ohlcv.csv` — cached market data
 
+## Alpaca paper trading (verify the idea live)
+
+Use a **paper** API key + secret from someone who shared an Alpaca paper account.
+Do **not** commit keys; put them in the environment only.
+
+```bash
+# 1) Install deps
+pip install -r requirements.txt
+
+# 2) Set the paper credentials you were given
+export ALPACA_API_KEY='PK...'          # key from the other person
+export ALPACA_API_SECRET='...'          # secret from the other person
+export ALPACA_BASE_URL='https://paper-api.alpaca.markets/v2'
+
+# 3) Optional: confirm the account works
+curl -s \
+  -H "APCA-API-KEY-ID: $ALPACA_API_KEY" \
+  -H "APCA-API-SECRET-KEY: $ALPACA_API_SECRET" \
+  https://paper-api.alpaca.markets/v2/account
+
+# 4) Dry-run (signal only, no order)
+python paper_trade.py --dry-run
+
+# 5) Submit a paper order matching the model (buy→long SPY, else flat)
+python paper_trade.py
+```
+
+How auth works: every Alpaca request sends headers `APCA-API-KEY-ID` and
+`APCA-API-SECRET-KEY` against the paper base URL. `paper_trade.py` reads those
+from the env vars above, loads `outputs/decision_tree_model.joblib`, computes
+the latest SPY signal, and syncs the paper position (market order when open,
+market-on-open `opg` when closed). Report: `outputs/paper_verification.json`.
+
 ## Pipeline
 
 1. **Data** — daily SPY bars via Yahoo Finance (`2015 → present`)
@@ -47,7 +80,9 @@ Artifacts land in `outputs/`:
 ## Project layout
 
 ```
-train.py              # end-to-end entrypoint
+train.py              # end-to-end training entrypoint
+paper_trade.py        # Alpaca paper verification (key/secret via env)
+.env.example          # template for Alpaca env vars (no real secrets)
 src/data.py           # download + cache OHLCV
 src/features.py       # indicators + labels
 src/model.py          # train / CV / metrics
