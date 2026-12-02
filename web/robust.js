@@ -81,6 +81,12 @@
     </table>
   `;
 
+  const pdfBtn = document.getElementById("cost-pdf-download");
+  if (pdfBtn && D.holdout_cost_pdf) {
+    pdfBtn.href = `./${D.holdout_cost_pdf}`;
+    pdfBtn.setAttribute("download", D.holdout_cost_pdf);
+  }
+
   // Leaderboard
   const board = (D.leaderboard_research || [])
     .map((r, i) => {

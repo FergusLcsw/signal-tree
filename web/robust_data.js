@@ -1,5 +1,5 @@
 window.ROBUST_DATA = {
-  "generated_at_utc": "2026-12-02T03:27:14.550287+00:00",
+  "generated_at_utc": "2026-12-02T05:44:43.809655+00:00",
   "ticker": "SPY",
   "targets": {
     "sharpe_min": 1.5,
@@ -7069,5 +7069,6 @@ window.ROBUST_DATA = {
         ]
       }
     }
-  }
+  },
+  "holdout_cost_pdf": "SPY_robust_holdout_cost_table.pdf"
 };

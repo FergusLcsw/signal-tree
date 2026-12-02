@@ -38,9 +38,82 @@ load_env()
 
 TICKER = "SPY"
 OUTPUTS = ROOT / "outputs"
+WEB = ROOT / "web"
 SHARES = 72
 SHARPE_TARGET = 1.5
 RATIO_TARGET = 0.2  # mentor bar: |MaxDD| / CAGR <= 0.2
+HOLDOUT_PDF_NAME = "SPY_robust_holdout_cost_table.pdf"
+
+
+def _fmt_cost_cell(row: dict, side: str) -> str:
+    v = row[side]
+    if row.get("fmt") == "pct" and isinstance(v, (int, float)):
+        return f"{100.0 * float(v):.2f}%"
+    if isinstance(v, float) and not float(v).is_integer():
+        return f"{v:.3f}"
+    return str(v)
+
+
+def write_holdout_cost_pdf(
+    *,
+    cost_table: list[dict],
+    config_name: str,
+    holdout_start: str,
+    out_path: Path,
+) -> Path:
+    """One-page MLDT-style cost table PDF for the holdout window shown on robust.html."""
+    import matplotlib.pyplot as plt
+    from matplotlib.backends.backend_pdf import PdfPages
+
+    headers = ["Metric", "Your idea (Decision Tree + overlay)", "SPY buy & hold"]
+    cells = [[r["metric"], _fmt_cost_cell(r, "idea"), _fmt_cost_cell(r, "spy")] for r in cost_table]
+    highlight = {
+        i
+        for i, r in enumerate(cost_table)
+        if "0.5 bp" in str(r["metric"]) or "|MaxDD|/CAGR" in str(r["metric"])
+    }
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with PdfPages(out_path) as pdf:
+        fig, ax = plt.subplots(figsize=(11, 8.5))
+        ax.axis("off")
+        fig.suptitle("Winner holdout cost table", fontsize=16, fontweight="bold", y=0.96)
+        ax.text(
+            0.5,
+            0.91,
+            f"{TICKER} · {config_name} · holdout from {holdout_start} · 0.5 bp rows highlighted",
+            transform=ax.transAxes,
+            ha="center",
+            va="top",
+            fontsize=9,
+            color="#556",
+        )
+        table = ax.table(
+            cellText=cells,
+            colLabels=headers,
+            loc="center",
+            cellLoc="left",
+            colLoc="left",
+        )
+        table.auto_set_font_size(False)
+        table.set_fontsize(9)
+        table.scale(1.0, 1.45)
+        for (r, c), cell in table.get_celld().items():
+            cell.set_edgecolor("#d0d7de")
+            if r == 0:
+                cell.set_facecolor("#e8eef5")
+                cell.set_text_props(weight="bold", color="#334")
+            elif (r - 1) in highlight:
+                cell.set_facecolor("#fef3c7")
+            else:
+                cell.set_facecolor("#ffffff")
+            if c == 0:
+                cell.set_width(0.40)
+            else:
+                cell.set_width(0.30)
+        pdf.savefig(fig, bbox_inches="tight")
+        plt.close(fig)
+    return out_path
 
 
 def _downsample_pct(equity: pd.Series, buy_hold: pd.Series, max_points: int = 180) -> dict:
@@ -462,9 +535,23 @@ def main() -> int:
         "closest_holdout": closest,
     }
 
+    # PDF matches the table shown on the page (closest-to-target holdout when available)
+    table_source = closest if closest_row["config"] != best_name else best
+    pdf_cfg = table_source["config"]["name"]
+    pdf_out = OUTPUTS / HOLDOUT_PDF_NAME
+    write_holdout_cost_pdf(
+        cost_table=table_source["holdout"]["cost_table"],
+        config_name=pdf_cfg,
+        holdout_start=args.holdout_start,
+        out_path=pdf_out,
+    )
+    web_pdf = WEB / HOLDOUT_PDF_NAME
+    web_pdf.write_bytes(pdf_out.read_bytes())
+    payload["holdout_cost_pdf"] = HOLDOUT_PDF_NAME
+
     out_json = OUTPUTS / "robust_backtest.json"
     out_json.write_text(json.dumps(payload, indent=2, ensure_ascii=False, default=str))
-    web_js = ROOT / "web" / "robust_data.js"
+    web_js = WEB / "robust_data.js"
     web_js.write_text(
         "window.ROBUST_DATA = " + json.dumps(payload, indent=2, ensure_ascii=False, default=str) + ";\n",
         encoding="utf-8",
@@ -484,6 +571,8 @@ def main() -> int:
     print(f"Verdict: {verdict}")
     print(f"Wrote {out_json}")
     print(f"Wrote {web_js}")
+    print(f"Wrote {pdf_out}")
+    print(f"Wrote {web_pdf}")
     print("Open http://127.0.0.1:8001/robust.html")
     return 0
 
