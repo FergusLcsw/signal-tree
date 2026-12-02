@@ -47,16 +47,15 @@
   `;
 
   const btRows = [
-    ["Total return", pct(D.backtest.total_return), pct(D.backtest.buy_hold_return)],
-    ["CAGR", pct(D.backtest.cagr ?? 0), pct(D.backtest.buy_hold_cagr ?? 0)],
     ["Sharpe (ann.)", D.backtest.sharpe.toFixed(2), D.backtest.buy_hold_sharpe.toFixed(2)],
+    ["CAGR", pct(D.backtest.cagr ?? 0), pct(D.backtest.buy_hold_cagr ?? 0)],
     ["Max drawdown", pct(D.backtest.max_drawdown), pct(D.backtest.buy_hold_max_drawdown)],
-    ["Final equity", money(D.backtest.final_equity), money(D.backtest.buy_hold_final)],
+    ["Total return", pct(D.backtest.total_return), pct(D.backtest.buy_hold_return)],
     ["Time in market", pct(D.backtest.time_in_market), "100%"],
   ];
   fillTable(
     document.getElementById("backtest-table"),
-    ["Metric", "Decision Tree", "SPY Buy & Hold"],
+    ["Metric", "Your idea (DT)", "SPY Buy & Hold"],
     btRows
   );
 
@@ -131,7 +130,7 @@
     const ctx = canvas.getContext("2d");
     const dpr = window.devicePixelRatio || 1;
     const cssW = canvas.clientWidth || 960;
-    const cssH = 360;
+    const cssH = 420;
     canvas.width = cssW * dpr;
     canvas.height = cssH * dpr;
     ctx.scale(dpr, dpr);

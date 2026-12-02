@@ -69,21 +69,13 @@
 
       <section class="section">
         <div class="section-head">
-          <h2>Equity vs buy &amp; hold</h2>
+          <h2>Return % vs SPY buy &amp; hold</h2>
           <p id="equity-caption"></p>
         </div>
         <div class="chart-panel">
-          <img
-            id="training-report"
-            class="report-img"
-            src="./training_report.png"
-            alt="Alpaca SPY backtest: feature importance and 72-share equity curve"
-          />
-          <p class="note" id="report-note"></p>
-        </div>
-        <div class="chart-panel" style="margin-top: 1rem">
-          <canvas id="equity-chart" width="960" height="360"></canvas>
+          <canvas id="equity-chart" width="960" height="420"></canvas>
           <div class="legend" id="equity-legend"></div>
+          <p class="note" id="report-note"></p>
         </div>
       </section>
 
@@ -99,8 +91,8 @@
         </div>
         <div>
           <div class="section-head">
-            <h2>Backtest scorecard</h2>
-            <p>Long when the tree says buy; otherwise flat</p>
+            <h2>Your idea vs SPY</h2>
+            <p>Sharpe · CAGR · Max DD (Decision Tree vs SPY buy &amp; hold)</p>
           </div>
           <table class="data-table" id="backtest-table"></table>
           <div class="setup" id="setup-box"></div>
