@@ -15,7 +15,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-from src.backtest import run_backtest
+from src.backtest import cost_sweep_summary_rows, run_backtest, run_cost_sweep
 from src.config import load_env
 from src.data import fetch_ohlcv
 from src.features import (
@@ -108,13 +108,23 @@ def main() -> None:
     print(result.test_metrics["report"])
 
     test_close = prices.loc[result.test_index, "close"]
-    bt = run_backtest(test_close, result.y_pred, shares=shares)
-    print(f"\n=== Backtest (test window, {shares} shares, long/flat) ===")
+    bt = run_backtest(test_close, result.y_pred, shares=shares, cost_bp=0.0)
+    sweep_raw = run_cost_sweep(test_close, result.y_pred, shares=shares)
+    # Drop internal series before JSON
+    cost_sweep = {
+        k: {kk: vv for kk, vv in v.items() if not str(kk).startswith("_")}
+        for k, v in sweep_raw.items()
+    }
+    cost_table = cost_sweep_summary_rows(cost_sweep)
+    print(f"\n=== Backtest (test window, {shares} shares, long/flat, 0 bp) ===")
     for k, v in bt.metrics.items():
         if isinstance(v, float):
             print(f"  {k}: {v:.4f}")
         else:
             print(f"  {k}: {v}")
+    print("\n=== Cost sweep (one-way bp) ===")
+    for row in cost_table:
+        print(f"  {row['metric']}: idea={row['idea']}  spy={row['spy']}")
 
     save_model(result, OUTPUTS / "decision_tree_model.joblib")
 
@@ -203,6 +213,17 @@ def main() -> None:
         "backtest": {
             k: (round(v, 4) if isinstance(v, float) else v) for k, v in bt.metrics.items()
         },
+        "cost_model": {
+            "unit": "one_way_bp_of_traded_notional",
+            "note": (
+                "bp figures are one-way costs on traded notional at each rebalance. "
+                "A full enter+exit round-trip therefore pays about 2× the stated bp. "
+                "SPY buy & hold pays the one-way cost once at entry."
+            ),
+            "scenarios_bp": [0.0, 0.5, 2.0],
+        },
+        "cost_sweep": cost_sweep,
+        "cost_table": cost_table,
         "equity_curve": _downsample_series(bt.equity_curve),
         "buy_hold_curve": _downsample_series(bt.buy_hold),
         "return_pct_curve": _downsample_series(strat_pct),
@@ -213,8 +234,8 @@ def main() -> None:
             "Features come only from daily price and volume (returns, SMA ratios, volatility, volume z-scores).",
             "The tree is readable in tree_rules.txt — each split is a threshold a person can follow.",
             f"Backtest buys a fixed {shares} shares on buy signals and stays flat on sell/hold (no short).",
+            "Cost table reports Sharpe / CAGR / Max DD / Hit rate at 0, 0.5, and 2.0 bp one-way (MLDT-style).",
             "Chronological train/test + TimeSeriesSplit avoids leaking future bars into training.",
-            "Try: python train.py --threshold 0.02   or   python experiments/tune_labels.py",
         ],
     }
 

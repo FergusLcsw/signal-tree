@@ -159,16 +159,186 @@ window.MODEL_DATA = {
     "cagr": 0.0684,
     "buy_hold_cagr": 0.1499,
     "sharpe": 0.6259,
-    "buy_hold_sharpe": 0.9699,
+    "buy_hold_sharpe": 0.9677,
     "max_drawdown": -0.0869,
     "buy_hold_max_drawdown": -0.1801,
+    "hit_rate": 0.5638,
+    "buy_hold_hit_rate": 0.5565,
+    "mean_return_bp": 2.8919,
+    "buy_hold_mean_return_bp": 6.0291,
     "time_in_market": 0.2185,
     "n_days": 682,
     "final_equity": 45085.716,
     "buy_hold_final": 55006.596,
+    "buy_hold_sharpe_price": 0.9699,
     "shares": 72,
-    "initial_cash": 37694.916
+    "initial_cash": 37694.916,
+    "cost_bp": 0.0,
+    "n_trades": 130,
+    "mean_one_way_turnover": 0.2264
   },
+  "cost_model": {
+    "unit": "one_way_bp_of_traded_notional",
+    "note": "bp figures are one-way costs on traded notional at each rebalance. A full enter+exit round-trip therefore pays about 2× the stated bp. SPY buy & hold pays the one-way cost once at entry.",
+    "scenarios_bp": [
+      0.0,
+      0.5,
+      2.0
+    ]
+  },
+  "cost_sweep": {
+    "0": {
+      "total_return": 0.196069,
+      "buy_hold_return": 0.459258,
+      "cagr": 0.068393,
+      "buy_hold_cagr": 0.149865,
+      "sharpe": 0.62592,
+      "buy_hold_sharpe": 0.967691,
+      "max_drawdown": -0.086854,
+      "buy_hold_max_drawdown": -0.180074,
+      "hit_rate": 0.563758,
+      "buy_hold_hit_rate": 0.556535,
+      "mean_return_bp": 2.891911,
+      "buy_hold_mean_return_bp": 6.029083,
+      "time_in_market": 0.218475,
+      "n_days": 682,
+      "final_equity": 45085.716,
+      "buy_hold_final": 55006.596,
+      "buy_hold_sharpe_price": 0.969858,
+      "shares": 72,
+      "initial_cash": 37694.916,
+      "cost_bp": 0.0,
+      "n_trades": 130,
+      "mean_one_way_turnover": 0.226386
+    },
+    "0.5": {
+      "total_return": 0.188349,
+      "buy_hold_return": 0.45928,
+      "cagr": 0.06584,
+      "buy_hold_cagr": 0.149872,
+      "sharpe": 0.603825,
+      "buy_hold_sharpe": 0.967694,
+      "max_drawdown": -0.08756,
+      "buy_hold_max_drawdown": -0.180081,
+      "hit_rate": 0.392523,
+      "buy_hold_hit_rate": 0.556535,
+      "mean_return_bp": 2.798635,
+      "buy_hold_mean_return_bp": 6.029343,
+      "time_in_market": 0.313783,
+      "n_days": 682,
+      "final_equity": 44794.720692,
+      "buy_hold_final": 55004.801004,
+      "buy_hold_sharpe_price": 0.969858,
+      "shares": 72,
+      "initial_cash": 37694.916,
+      "cost_bp": 0.5,
+      "n_trades": 130,
+      "mean_one_way_turnover": 0.226386
+    },
+    "2.0": {
+      "total_return": 0.16519,
+      "buy_hold_return": 0.459345,
+      "cagr": 0.058117,
+      "buy_hold_cagr": 0.149891,
+      "sharpe": 0.53748,
+      "buy_hold_sharpe": 0.9677,
+      "max_drawdown": -0.089694,
+      "buy_hold_max_drawdown": -0.180103,
+      "hit_rate": 0.392523,
+      "buy_hold_hit_rate": 0.556535,
+      "mean_return_bp": 2.515223,
+      "buy_hold_mean_return_bp": 6.030121,
+      "time_in_market": 0.313783,
+      "n_days": 682,
+      "final_equity": 43921.734768,
+      "buy_hold_final": 54999.416016,
+      "buy_hold_sharpe_price": 0.969858,
+      "shares": 72,
+      "initial_cash": 37694.916,
+      "cost_bp": 2.0,
+      "n_trades": 130,
+      "mean_one_way_turnover": 0.226386
+    }
+  },
+  "cost_table": [
+    {
+      "metric": "Sample (holdout days)",
+      "idea": 682,
+      "spy": 682
+    },
+    {
+      "metric": "Mean gross return",
+      "idea": "2.89 bp",
+      "spy": "6.03 bp"
+    },
+    {
+      "metric": "Mean one-way turnover",
+      "idea": "0.226",
+      "spy": "≈0 (one entry)"
+    },
+    {
+      "metric": "Sharpe, 0 bp",
+      "idea": 0.626,
+      "spy": 0.968
+    },
+    {
+      "metric": "Sharpe, 0.5 bp",
+      "idea": 0.604,
+      "spy": 0.968,
+      "highlight": true
+    },
+    {
+      "metric": "CAGR, 0.5 bp",
+      "idea": 0.06584,
+      "spy": 0.149872,
+      "fmt": "pct"
+    },
+    {
+      "metric": "Max drawdown, 0.5 bp",
+      "idea": -0.08756,
+      "spy": -0.180081,
+      "fmt": "pct"
+    },
+    {
+      "metric": "Hit rate, 0.5 bp",
+      "idea": 0.392523,
+      "spy": 0.556535,
+      "fmt": "pct"
+    },
+    {
+      "metric": "Sharpe, 2.0 bp",
+      "idea": 0.537,
+      "spy": 0.968
+    },
+    {
+      "metric": "CAGR, 2.0 bp",
+      "idea": 0.058117,
+      "spy": 0.149891,
+      "fmt": "pct"
+    },
+    {
+      "metric": "Max drawdown, 2.0 bp",
+      "idea": -0.089694,
+      "spy": -0.180103,
+      "fmt": "pct"
+    },
+    {
+      "metric": "Hit rate, 2.0 bp",
+      "idea": 0.392523,
+      "spy": 0.556535,
+      "fmt": "pct"
+    },
+    {
+      "metric": "Total return, 0.5 / 2.0 bp",
+      "idea": "18.83% / 16.52%",
+      "spy": "45.93% / 45.93%"
+    },
+    {
+      "metric": "n_trades (0 bp path)",
+      "idea": 130,
+      "spy": 1
+    }
+  ],
   "equity_curve": [
     {
       "date": "2024-03-14",
@@ -3831,7 +4001,7 @@ window.MODEL_DATA = {
     "Features come only from daily price and volume (returns, SMA ratios, volatility, volume z-scores).",
     "The tree is readable in tree_rules.txt — each split is a threshold a person can follow.",
     "Backtest buys a fixed 72 shares on buy signals and stays flat on sell/hold (no short).",
-    "Chronological train/test + TimeSeriesSplit avoids leaking future bars into training.",
-    "Try: python train.py --threshold 0.02   or   python experiments/tune_labels.py"
+    "Cost table reports Sharpe / CAGR / Max DD / Hit rate at 0, 0.5, and 2.0 bp one-way (MLDT-style).",
+    "Chronological train/test + TimeSeriesSplit avoids leaking future bars into training."
   ]
 };

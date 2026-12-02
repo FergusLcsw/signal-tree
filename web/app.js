@@ -9,11 +9,12 @@
   document.getElementById("nav-range").textContent = `${D.test_start} → ${D.test_end}`;
 
   const strip = document.getElementById("stat-strip");
+  const half = D.cost_sweep?.["0.5"] || D.backtest;
   const stats = [
     { label: "Test accuracy", value: pct(D.test.accuracy), tone: "warn" },
-    { label: "Strategy CAGR", value: pct(D.backtest.cagr ?? D.backtest.total_return), tone: "good" },
-    { label: "Sharpe", value: D.backtest.sharpe.toFixed(2), tone: "good" },
-    { label: "Max DD", value: pct(D.backtest.max_drawdown), tone: "warn" },
+    { label: "CAGR @ 0.5 bp", value: pct(half.cagr ?? D.backtest.cagr ?? 0), tone: "good" },
+    { label: "Sharpe @ 0.5 bp", value: Number(half.sharpe ?? D.backtest.sharpe).toFixed(2), tone: "good" },
+    { label: "Max DD @ 0.5 bp", value: pct(half.max_drawdown ?? D.backtest.max_drawdown), tone: "warn" },
   ];
   strip.innerHTML = stats
     .map(
@@ -46,66 +47,72 @@
     <span><i class="swatch" style="background:var(--line-b)"></i>SPY Buy &amp; Hold (%)</span>
   `;
 
+  const fmtCell = (row, side) => {
+    const v = row[side];
+    if (row.fmt === "pct" && typeof v === "number") return pct(v);
+    if (typeof v === "number" && Number.isFinite(v) && !Number.isInteger(v)) {
+      return Number(v).toFixed(3);
+    }
+    return String(v);
+  };
+
   const paramTable = document.getElementById("param-summary-table");
   if (paramTable) {
     fillTable(paramTable, ["Parameter", "Your idea (Decision Tree)", "SPY buy & hold"], [
-      ["Universe / ticker", "SPY only", "SPY"],
-      ["Data source", "Alpaca daily bars", "Alpaca daily bars"],
-      [
-        "Label rule",
-        `1-day close ±${pct(D.threshold)} → buy / hold / sell`,
-        "—",
-      ],
+      ["Factor", "Decision Tree · daily price/volume", "SPY buy & hold"],
+      ["Hold / position", `Long/flat · ${shares} shares`, `Always long · ${shares} shares`],
+      ["Label rule", `1-day close ±${pct(D.threshold)} → buy/hold/sell`, "—"],
       [
         "Model",
-        `DecisionTree max_depth=${D.max_depth}, min_samples_leaf=${D.min_samples_leaf}`,
-        `Buy & hold ${shares} shares`,
+        `max_depth=${D.max_depth}, min_samples_leaf=${D.min_samples_leaf}`,
+        "—",
       ],
+      ["Data source", "Alpaca daily bars", "Alpaca daily bars"],
       [
-        "Position rule",
-        `Long ${shares} shares on buy; flat on hold/sell`,
-        `Always long ${shares} shares`,
-      ],
-      [
-        "Full sample",
-        `${D.date_start} → ${D.date_end} (${D.n_rows} rows)`,
-        "same bars",
-      ],
-      [
-        "Train / test",
-        `${D.train.n_samples} / ${D.test.n_samples} chronological`,
+        "Train sample",
+        `${D.date_start} → before holdout (${D.train.n_samples} rows)`,
         "—",
       ],
       [
-        "Holdout window",
+        "Holdout sample",
         `${D.test_start} → ${D.test_end} (${D.backtest.n_days} days)`,
         `${D.test_start} → ${D.test_end}`,
       ],
+      ["Costs", "one-way bp of traded notional (0 / 0.5 / 2.0)", "one-way at entry"],
     ]);
   }
 
-  const btRows = [
-    ["Holdout sample", String(D.backtest.n_days), String(D.backtest.n_days)],
-    ["Total return", pct(D.backtest.total_return), pct(D.backtest.buy_hold_return)],
-    ["CAGR", pct(D.backtest.cagr ?? 0), pct(D.backtest.buy_hold_cagr ?? 0)],
-    ["Sharpe (ann.)", D.backtest.sharpe.toFixed(3), D.backtest.buy_hold_sharpe.toFixed(3)],
-    ["Max drawdown", pct(D.backtest.max_drawdown), pct(D.backtest.buy_hold_max_drawdown)],
-    ["Time in market", pct(D.backtest.time_in_market), "100%"],
-    ["Test accuracy", pct(D.test.accuracy), "—"],
-    ["CV macro-F1 (train)", D.cv_macro_f1_mean.toFixed(3), "—"],
-  ];
+  const costRows = Array.isArray(D.cost_table)
+    ? D.cost_table.map((r) => [r.metric, fmtCell(r, "idea"), fmtCell(r, "spy")])
+    : [
+        ["Sharpe, 0 bp", D.backtest.sharpe.toFixed(3), D.backtest.buy_hold_sharpe.toFixed(3)],
+        ["CAGR", pct(D.backtest.cagr ?? 0), pct(D.backtest.buy_hold_cagr ?? 0)],
+        ["Max drawdown", pct(D.backtest.max_drawdown), pct(D.backtest.buy_hold_max_drawdown)],
+      ];
+
   fillTable(
     document.getElementById("backtest-table"),
     ["Metric", "Your idea (Decision Tree)", "SPY buy & hold"],
-    btRows
+    costRows
   );
+
+  // Highlight the 0.5 bp Sharpe row like the MLDT example
+  const btTable = document.getElementById("backtest-table");
+  if (btTable) {
+    [...btTable.querySelectorAll("tbody tr")].forEach((tr) => {
+      const label = tr.cells[0]?.textContent || "";
+      if (label.includes("0.5 bp")) {
+        tr.style.background = "rgba(250, 204, 21, 0.22)";
+      }
+    });
+  }
 
   document.getElementById("setup-box").innerHTML = `
     <p><strong>Notes</strong></p>
-    <p>1. Labels: next-day close ±${pct(D.threshold)} → 买入 / 持有 / 卖出. Act tomorrow on today’s signal.</p>
-    <p>2. Sharpe annualized with √252. CAGR uses holdout days / 252.</p>
-    <p>3. Vs SPY BH: lower CAGR/Sharpe, shallower Max DD (tree flat ~${pct(1 - D.backtest.time_in_market)} of days).</p>
-    <p>4. SPY-only holdout table — multi-ticker scan is separate.</p>
+    <p>1. Read train first. Holdout ${D.test_start} → ${D.test_end} is confirmation only.</p>
+    <p>2. Costs are one-way bp of traded notional each rebalance; round-trip ≈ 2×bp. SPY BH pays once at entry.</p>
+    <p>3. Sharpe uses √252. CAGR uses holdout days / 252. Hit rate = share of non-zero daily returns that are positive.</p>
+    <p>4. Highlighted rows use the 0.5 bp cost assumption (same convention as the MLDT slot summary).</p>
   `;
 
   const labelRows = Object.entries(D.label_counts).map(([label, count]) => [
