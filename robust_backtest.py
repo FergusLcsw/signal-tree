@@ -42,7 +42,7 @@ WEB = ROOT / "web"
 SHARES = 72
 SHARPE_TARGET = 1.5
 RATIO_TARGET = 0.2  # mentor bar: |MaxDD| / CAGR <= 0.2
-HOLDOUT_PDF_NAME = "SPY_slot_summary.pdf"
+HOLDOUT_PDF_NAME = "SPY_robust_holdout_cost_table.pdf"
 
 
 def _pct(x: float | None) -> str:
@@ -79,69 +79,39 @@ def _overlay_factor_line(config: dict) -> str:
     return " · ".join(parts)
 
 
-def _slot_notes(config: dict, holdout_start: str) -> str:
+def _method_blurb(config: dict, holdout_start: str = "2024-03-14") -> str:
     ov = config.get("overlay") or {}
     sma = ov.get("sma_window")
     tv = ov.get("target_vol")
-    overlay_bits = []
-    if sma:
-        overlay_bits.append(f"SMA{sma} trend gate (long only if close > SMA)")
-    if tv is not None:
-        overlay_bits.append(
-            f"vol targeting to {100 * float(tv):.0f}% ann. vol (max lev {ov.get('max_leverage', 1)})"
-        )
-    if ov.get("crash_shock") is not None:
-        overlay_bits.append(
-            f"crash cooldown after daily return ≤ {ov.get('crash_shock')} for {ov.get('crash_cool_days')}d"
-        )
-    if ov.get("vol_cap") is not None:
-        overlay_bits.append(f"hard vol gate if realized vol > {100 * float(ov['vol_cap']):.0f}%")
-    if ov.get("price_dd_limit") is not None:
-        overlay_bits.append(
-            f"price-DD cooldown after {100 * float(ov['price_dd_limit']):.0f}% peak-to-trough "
-            f"for {ov.get('price_dd_cool_days')}d"
-        )
-    overlay_txt = "; ".join(overlay_bits) if overlay_bits else "raw long/flat 72-share exposure"
-    return "\n".join(
-        [
-            "Notes",
-            "1. Data is Alpaca SPY daily OHLCV (not the MLDT 5-minute cross-section panel). Features are "
-            "causal price/volume transforms; labels use the next-day close move.",
-            "2. No look-ahead: the Decision Tree signal is fixed at close t and earns the return from t → t+1 "
-            f"(shift-1). Expanding walk-forward with a purge gap. Labels: ±{100 * float(config.get('threshold', 0)):.1f}% "
-            f"over {config.get('horizon')}d; max_depth={config.get('max_depth')}, "
-            f"min_samples_leaf={config.get('min_samples_leaf')}; long only if buy proba ≥ {config.get('min_buy_proba')}.",
-            f"3. Risk overlay on the long/flat signal: {overlay_txt}.",
-            "4. Costs and fees are always applied before ranking. Alpaca stock commission is modeled as $0; "
-            "0 / 0.5 / 2.0 bp one-way on traded notional proxies spread, slippage, and misc fees. "
-            "A full round-trip (enter then exit) therefore pays about 2× the one-way bp. Sharpe uses √252. "
-            "Yellow marks the 0.5 bp after-fee convention (same cost style as the MLDT slot summary).",
-            f"5. Read research (before {holdout_start}) first. {holdout_start} onward is holdout confirmation only "
-            "and was not used to choose the tree, overlay, or costs. Targets @0.5bp after fees: Sharpe ≥ 1.5 and "
-            "|MaxDD|/CAGR ≤ 0.2.",
-        ]
-    )
+    lines = [
+        "How this result was achieved (method):",
+        "1. Expanding walk-forward Decision Tree on Alpaca SPY daily bars (purge gap; no look-ahead — "
+        "signal at close t earns return t→t+1).",
+        f"2. Labels: next-{config.get('horizon')}d move vs ±{100 * float(config.get('threshold', 0)):.1f}%; "
+        f"tree max_depth={config.get('max_depth')}, min_samples_leaf={config.get('min_samples_leaf')}; "
+        f"long only if buy proba ≥ {config.get('min_buy_proba')}.",
+        "3. Risk overlay:"
+        + (f" SMA{sma} trend gate;" if sma else " no SMA gate;")
+        + (
+            f" vol targeting {100 * float(tv):.0f}% (max lev {ov.get('max_leverage', 1)})."
+            if tv is not None
+            else " fixed unit exposure."
+        ),
+        "4. Costs/fees: Alpaca commission $0; 0 / 0.5 / 2.0 bp one-way on traded notional "
+        "(spread/slippage proxy). Round-trip ≈ 2× one-way. Yellow rows are after 0.5 bp fees.",
+        f"5. Research before {holdout_start} only for selection; holdout is locked confirmation. "
+        "Targets @0.5bp after fees: Sharpe ≥ 1.5 and |MaxDD|/CAGR ≤ 0.2.",
+    ]
+    return "\n".join(lines)
 
 
-def _why_this_design(config: dict) -> str:
-    return "\n".join(
-        [
-            "Why this design",
-            "This book is a daily long/flat Decision Tree on a single name (SPY), not an intraday cross-section "
-            "snapshot book. Research freezes the label rule, tree depth, probability gate, and risk overlay on the "
-            "pre-holdout window, then locks holdout as confirmation — the same research→holdout discipline as the "
-            "MLDT hours_911 slot summary, adapted to daily bars.",
-            "The right-hand column is SPY buy & hold on the same dates and cost convention, so the table answers: "
-            "does the walk-forward tree + overlay improve risk-adjusted metrics versus just holding SPY? Absolute "
-            "CAGR is usually lower; Sharpe and |MaxDD|/CAGR are the mentor targets.",
-            f"Shown config: {config.get('name')} · {_overlay_factor_line(config)}.",
-        ]
-    )
-
-
-def _method_blurb(config: dict, holdout_start: str = "2024-03-14") -> str:
-    """Short web blurb; PDF uses fuller Notes + Why sections."""
-    return _slot_notes(config, holdout_start) + "\n\n" + _why_this_design(config)
+def _fmt_cost_cell(row: dict, side: str) -> str:
+    v = row[side]
+    if row.get("fmt") == "pct" and isinstance(v, (int, float)):
+        return f"{100.0 * float(v):.2f}%"
+    if isinstance(v, float) and not float(v).is_integer():
+        return f"{v:.3f}"
+    return str(v)
 
 
 def write_holdout_cost_pdf(
@@ -150,181 +120,104 @@ def write_holdout_cost_pdf(
     holdout_start: str,
     out_path: Path,
 ) -> Path:
-    """One-page MLDT-style SPY slot summary (research + holdout + Notes + Why)."""
+    """Winner holdout cost table PDF — same layout as the mentor-style one-pager the user uploaded."""
     import matplotlib.pyplot as plt
     from matplotlib.backends.backend_pdf import PdfPages
-    from datetime import datetime
-    from zoneinfo import ZoneInfo
 
     config = artifact["config"]
-    hs = artifact["holdout"]["summary"]
-    r_by = {r["metric"]: r for r in artifact["research"]["cost_table"]}
-    h_by = {r["metric"]: r for r in artifact["holdout"]["cost_table"]}
+    # Prefer classic holdout cost rows (idea vs SPY), matching the uploaded PDF.
+    cost_table = list(artifact["holdout"]["cost_table"])
+    # Keep the classic metric set if newer fee rows exist.
+    classic = {
+        "Sample (days)",
+        "Mean gross return",
+        "Mean gross return (0 bp)",
+        "Sharpe, 0 bp",
+        "Sharpe, 0.5 bp",
+        "CAGR, 0.5 bp",
+        "Max drawdown, 0.5 bp",
+        "|MaxDD|/CAGR, 0.5 bp",
+        "Hit rate, 0.5 bp",
+        "Sharpe, 2.0 bp",
+        "CAGR, 2.0 bp",
+        "Max drawdown, 2.0 bp",
+        "|MaxDD|/CAGR, 2.0 bp",
+        "Targets @0.5bp (Sharpe≥1.5, |DD|/CAGR≤0.2)",
+    }
+    rows = []
+    for r in cost_table:
+        m = str(r["metric"])
+        if m not in classic:
+            continue
+        if m == "Mean gross return (0 bp)":
+            r = {**r, "metric": "Mean gross return"}
+        rows.append(r)
+    # Ensure targets row exists
+    if not any("Targets @0.5bp" in str(r["metric"]) for r in rows):
+        hs = artifact["holdout"]["summary"]
+        rows.append(
+            {
+                "metric": "Targets @0.5bp (Sharpe≥1.5, |DD|/CAGR≤0.2)",
+                "idea": f"{bool(hs.get('beats_sharpe_1_5'))} / {bool(hs.get('beats_ratio_lt_1'))}",
+                "spy": (
+                    f"{bool(hs.get('spy_sharpe_0_5', 0) >= 1.5)} / "
+                    f"{bool((hs.get('spy_dd_cagr_ratio_0_5') or 99) <= 0.2)}"
+                ),
+            }
+        )
 
-    def cell(row: dict | None, side: str, default: str = "—") -> str:
-        if not row:
-            return default
-        v = row[side]
-        if row.get("fmt") == "pct" and isinstance(v, (int, float)):
-            return f"{100.0 * float(v):.2f}%"
-        if isinstance(v, float):
-            return f"{v:.3f}"
-        return str(v)
+    headers = ["Metric", "Your idea (Decision Tree + overlay)", "SPY buy & hold"]
+    cells = [[r["metric"], _fmt_cost_cell(r, "idea"), _fmt_cost_cell(r, "spy")] for r in rows]
+    highlight = {
+        i
+        for i, r in enumerate(rows)
+        if "0.5 bp" in str(r["metric"]) or "|MaxDD|/CAGR" in str(r["metric"])
+    }
 
-    sd = cell(r_by.get("Sample (days)"), "idea")
-    sample_idea = f"{sd} days" if sd != "—" and not str(sd).endswith("days") else sd
-    ov = config.get("overlay") or {}
-    setup_idea = "Walk-forward DT long/flat"
-    if ov.get("sma_window"):
-        setup_idea += f" · SMA{ov['sma_window']}"
-    if ov.get("target_vol") is not None:
-        setup_idea += f" · vt{100 * float(ov['target_vol']):.0f}%"
-
-    display_rows: list[tuple[str, str, str, bool, bool]] = [
-        ("Setup", setup_idea, "Always long SPY", False, False),
-        ("Sample (research)", sample_idea, sample_idea, False, False),
-        (
-            "Mean one-way turnover",
-            cell(r_by.get("Mean one-way turnover"), "idea"),
-            cell(r_by.get("Mean one-way turnover"), "spy"),
-            False,
-            False,
-        ),
-        (
-            "Fee drag @0.5 bp (sum)",
-            cell(r_by.get("Fee drag @0.5 bp (sum)"), "idea"),
-            cell(r_by.get("Fee drag @0.5 bp (sum)"), "spy"),
-            True,
-            False,
-        ),
-        (
-            "Mean net return (after fees)",
-            cell(r_by.get("Mean net return (after fees)"), "idea"),
-            cell(r_by.get("Mean net return (after fees)"), "spy"),
-            True,
-            False,
-        ),
-        (
-            "Mean gross return (0 bp)",
-            cell(r_by.get("Mean gross return (0 bp)"), "idea")
-            if r_by.get("Mean gross return (0 bp)")
-            else cell(r_by.get("Mean gross return"), "idea"),
-            cell(r_by.get("Mean gross return (0 bp)"), "spy")
-            if r_by.get("Mean gross return (0 bp)")
-            else cell(r_by.get("Mean gross return"), "spy"),
-            False,
-            False,
-        ),
-        ("Sharpe, 0 bp", cell(r_by.get("Sharpe, 0 bp"), "idea"), cell(r_by.get("Sharpe, 0 bp"), "spy"), False, False),
-        ("Sharpe, 0.5 bp", cell(r_by.get("Sharpe, 0.5 bp"), "idea"), cell(r_by.get("Sharpe, 0.5 bp"), "spy"), True, False),
-        ("CAGR, 0.5 bp", cell(r_by.get("CAGR, 0.5 bp"), "idea"), cell(r_by.get("CAGR, 0.5 bp"), "spy"), True, False),
-        ("Max drawdown, 0.5 bp", cell(r_by.get("Max drawdown, 0.5 bp"), "idea"), cell(r_by.get("Max drawdown, 0.5 bp"), "spy"), True, False),
-        ("|MaxDD|/CAGR, 0.5 bp", cell(r_by.get("|MaxDD|/CAGR, 0.5 bp"), "idea"), cell(r_by.get("|MaxDD|/CAGR, 0.5 bp"), "spy"), True, False),
-        ("Hit rate, 0.5 bp", cell(r_by.get("Hit rate, 0.5 bp"), "idea"), cell(r_by.get("Hit rate, 0.5 bp"), "spy"), True, False),
-        ("Sharpe, 2.0 bp", cell(r_by.get("Sharpe, 2.0 bp"), "idea"), cell(r_by.get("Sharpe, 2.0 bp"), "spy"), False, False),
-        ("CAGR, 2.0 bp", cell(r_by.get("CAGR, 2.0 bp"), "idea"), cell(r_by.get("CAGR, 2.0 bp"), "spy"), False, False),
-        ("Max drawdown, 2.0 bp", cell(r_by.get("Max drawdown, 2.0 bp"), "idea"), cell(r_by.get("Max drawdown, 2.0 bp"), "spy"), False, False),
-        ("|MaxDD|/CAGR, 2.0 bp", cell(r_by.get("|MaxDD|/CAGR, 2.0 bp"), "idea"), cell(r_by.get("|MaxDD|/CAGR, 2.0 bp"), "spy"), False, False),
-        ("", "", "", False, True),
-        (
-            "Holdout Sharpe, 0.5 / 2.0 bp",
-            f"{_num(hs['sharpe_0_5'])} / {_num(hs['sharpe_2'])}",
-            f"{_num(hs['spy_sharpe_0_5'])} / {cell(h_by.get('Sharpe, 2.0 bp'), 'spy')}",
-            True,
-            False,
-        ),
-        (
-            "Holdout CAGR, 0.5 / 2.0 bp",
-            f"{_pct(hs['cagr_0_5'])} / {_pct(hs['cagr_2'])}",
-            f"{_pct(hs['spy_cagr_0_5'])} / {cell(h_by.get('CAGR, 2.0 bp'), 'spy')}",
-            True,
-            False,
-        ),
-        (
-            "Holdout |MaxDD|/CAGR, 0.5 bp",
-            _num(hs["dd_cagr_ratio_0_5"]),
-            _num(hs["spy_dd_cagr_ratio_0_5"]),
-            True,
-            False,
-        ),
-        (
-            f"Holdout sample (from {holdout_start})",
-            f"{hs['n_days']} days",
-            f"{hs['n_days']} days",
-            False,
-            False,
-        ),
-    ]
-
-    title = f"Signal Tree {TICKER} slot summary"
-    factor = f"Factor: {_overlay_factor_line(config)}"
-    note = (
-        f"Read research (before {holdout_start}) first. "
-        f"{holdout_start} onward is holdout confirmation only and was not used to choose the model or costs."
-    )
-    notes = _slot_notes(config, holdout_start)
-    why = _why_this_design(config)
-    prepared = datetime.now(ZoneInfo("Asia/Hong_Kong")).strftime("%-d %B %Y")
-    footer = (
-        f"Prepared {prepared}, Asia/Hong Kong. Source: Alpaca SPY daily bars · walk-forward Decision Tree "
-        f"slot split on config {config.get('name')}. Live paper fills are not used as slot-edge evidence."
+    title = "Winner holdout cost table"
+    subtitle = (
+        f"{TICKER} · {config.get('name')} · holdout from {holdout_start} · 0.5 bp rows highlighted"
     )
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with PdfPages(out_path) as pdf:
-        fig = plt.figure(figsize=(8.5, 11))
-        ax = fig.add_axes([0.06, 0.42, 0.88, 0.46])
+        fig, ax = plt.subplots(figsize=(11, 8.5))
         ax.axis("off")
-
-        fig.text(0.5, 0.965, title, ha="center", va="top", fontsize=18, color="#1e3a5f", fontname="DejaVu Serif", weight="bold")
-        fig.text(0.5, 0.938, factor, ha="center", va="top", fontsize=9, color="#5b6b7a", fontname="DejaVu Sans")
-        fig.text(0.5, 0.916, note, ha="center", va="top", fontsize=8.2, color="#6b8290", fontname="DejaVu Sans", style="italic")
-
-        table_cells, flags = [], []
-        for metric, idea, spy, hl, sep in display_rows:
-            table_cells.append(["", "", ""] if sep else [metric, idea, spy])
-            flags.append((hl, sep))
-
+        fig.suptitle(title, fontsize=16, fontweight="bold", y=0.96, color="#1e3a5f")
+        ax.text(
+            0.5,
+            0.91,
+            subtitle,
+            transform=ax.transAxes,
+            ha="center",
+            va="top",
+            fontsize=9,
+            color="#556",
+        )
         table = ax.table(
-            cellText=table_cells,
-            colLabels=["Metric", "Your idea (DT + overlay)", "SPY buy & hold"],
-            loc="upper center",
+            cellText=cells,
+            colLabels=headers,
+            loc="center",
             cellLoc="left",
+            colLoc="left",
         )
         table.auto_set_font_size(False)
-        table.set_fontsize(7.6)
-        table.scale(1.0, 1.28)
-
-        header_bg, zebra, white, yellow = "#1e3a5f", "#eef4fb", "#ffffff", "#fff3a0"
-        for (r, c), cell_obj in table.get_celld().items():
-            cell_obj.set_linewidth(0.0)
-            cell_obj.PAD = 0.02
+        table.set_fontsize(9)
+        table.scale(1.0, 1.45)
+        for (r, c), cell in table.get_celld().items():
+            cell.set_edgecolor("#d0d7de")
             if r == 0:
-                cell_obj.set_facecolor(header_bg)
-                cell_obj.set_text_props(color="white", weight="bold", fontname="DejaVu Sans")
+                cell.set_facecolor("#e8eef5")
+                cell.set_text_props(weight="bold", color="#334")
+            elif (r - 1) in highlight:
+                cell.set_facecolor("#fef3c7")
             else:
-                hl, sep = flags[r - 1]
-                if sep:
-                    cell_obj.set_facecolor(white)
-                    cell_obj.set_height(0.028)
-                    if c == 0:
-                        cell_obj.set_linewidth(0.7)
-                        cell_obj.set_edgecolor("#c5ced6")
-                else:
-                    cell_obj.set_facecolor(zebra if (r % 2 == 0) else white)
-                    txt = cell_obj.get_text()
-                    txt.set_fontname("DejaVu Sans")
-                    if c == 0 and hl and "0.5" in str(table_cells[r - 1][0]):
-                        txt.set_bbox(dict(boxstyle="round,pad=0.12", facecolor=yellow, edgecolor="none", alpha=0.95))
-                    if c > 0:
-                        txt.set_ha("right")
-                        cell_obj._loc = "right"
-            cell_obj.set_width(0.44 if c == 0 else 0.28)
-
-        fig.text(0.06, 0.395, notes, ha="left", va="top", fontsize=7.4, color="#243447", fontname="DejaVu Sans", linespacing=1.35)
-        fig.text(0.06, 0.175, why, ha="left", va="top", fontsize=7.4, color="#243447", fontname="DejaVu Sans", linespacing=1.35)
-        fig.text(0.06, 0.035, footer, ha="left", va="bottom", fontsize=6.8, color="#6b8290", fontname="DejaVu Sans")
-        pdf.savefig(fig)
+                cell.set_facecolor("#ffffff")
+            if c == 0:
+                cell.set_width(0.42)
+            else:
+                cell.set_width(0.29)
+        pdf.savefig(fig, bbox_inches="tight")
         plt.close(fig)
     return out_path
 
