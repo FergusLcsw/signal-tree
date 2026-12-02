@@ -36,6 +36,25 @@ python train.py --horizon 1 --threshold 0.02
 | **Class imbalance** | `class_weight="balanced"` |
 | **Evaluation vs utility** | Accuracy / macro-F1 **and** a 72-share long/flat equity backtest |
 
+## Robust walk-forward backtest
+
+A second backtest end that is still simple, but harder to fool than one
+chronological split:
+
+```bash
+python robust_backtest.py
+```
+
+- Expanding walk-forward (retrain every ~63 days) with a purge gap
+- Small config grid; **pick on the research window only**
+- Locked holdout report at **0 / 0.5 / 2.0 bp** vs SPY buy & hold
+- Optional buy-probability gate
+
+Web: `cd web && python -m http.server 8001` → http://127.0.0.1:8001/robust.html
+
+If holdout still loses to SPY after costs, treat that as evidence the edge is
+weak — not just a bad single chart.
+
 ## Multi-stock scanner
 
 Scan many tickers with the same 买入 / 持有 / 卖出 rule. Each symbol gets its

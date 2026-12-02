@@ -1,0 +1,171 @@
+(() => {
+  const D = window.ROBUST_DATA;
+  const pct = (x) => `${(Number(x) * 100).toFixed(2)}%`;
+  const num = (x, d = 3) => Number(x).toFixed(d);
+
+  const chips = document.getElementById("chips");
+  const verdict = document.getElementById("verdict");
+  const caption = document.getElementById("chart-caption");
+  const legend = document.getElementById("legend");
+  const costWrap = document.getElementById("cost-wrap");
+  const boardWrap = document.getElementById("board-wrap");
+  const hint = document.getElementById("hint");
+  const canvas = document.getElementById("wf-chart");
+
+  if (!D || !D.winner) {
+    verdict.textContent =
+      "No robust results yet. From the repo root run: python robust_backtest.py";
+    return;
+  }
+
+  const w = D.winner;
+  const hs = w.holdout.summary;
+  const sel = D.selection;
+
+  chips.innerHTML = `
+    <span class="chip" style="border:1px solid var(--stroke);border-radius:999px;padding:0.35rem 0.75rem;background:var(--panel)">Winner ${sel.winner}</span>
+    <span class="chip" style="border:1px solid var(--stroke);border-radius:999px;padding:0.35rem 0.75rem;background:var(--panel)">Holdout Sharpe@0.5bp ${num(hs.sharpe_0_5)}</span>
+    <span class="chip" style="border:1px solid var(--stroke);border-radius:999px;padding:0.35rem 0.75rem;background:var(--panel)">SPY Sharpe@0.5bp ${num(hs.spy_sharpe_0_5)}</span>
+    <span class="chip" style="border:1px solid var(--stroke);border-radius:999px;padding:0.35rem 0.75rem;background:var(--panel)">CAGR@0.5bp ${pct(hs.cagr_0_5)} vs ${pct(hs.spy_cagr_0_5)}</span>
+    <span class="chip" style="border:1px solid var(--stroke);border-radius:999px;padding:0.35rem 0.75rem;background:var(--panel)">MaxDD@0.5bp ${pct(hs.max_dd_0_5)} vs ${pct(hs.spy_max_dd_0_5)}</span>
+  `;
+  verdict.textContent = sel.verdict;
+  caption.textContent =
+    `${D.ticker} walk-forward holdout from ${D.holdout_start} · step ${D.step_rows}d · ` +
+    `config ${sel.winner} · costs one-way bp`;
+
+  legend.innerHTML = `
+    <span><i class="swatch" style="background:#0f766e"></i>Winner DT (%)</span>
+    <span><i class="swatch" style="background:#94a3b8"></i>SPY Buy &amp; Hold (%)</span>
+  `;
+
+  // Cost table
+  const fmt = (row, side) => {
+    const v = row[side];
+    if (row.fmt === "pct" && typeof v === "number") return pct(v);
+    if (typeof v === "number" && !Number.isInteger(v)) return num(v);
+    return String(v);
+  };
+  const costRows = (w.holdout.cost_table || [])
+    .map((r) => {
+      const hl = String(r.metric).includes("0.5 bp") ? "hl" : "";
+      return `<tr class="${hl}"><td>${r.metric}</td><td>${fmt(r, "idea")}</td><td>${fmt(r, "spy")}</td></tr>`;
+    })
+    .join("");
+  costWrap.innerHTML = `
+    <table class="scan">
+      <thead><tr><th>Metric</th><th>Your idea (Decision Tree)</th><th>SPY buy &amp; hold</th></tr></thead>
+      <tbody>${costRows}</tbody>
+    </table>
+  `;
+
+  // Leaderboard
+  const board = (D.leaderboard_research || [])
+    .map((r, i) => {
+      const win = r.config === sel.winner ? "win" : "";
+      return `<tr class="${win}">
+        <td>${i + 1}. ${r.config}</td>
+        <td class="mono">h=${r.horizon}d ±${(r.threshold * 100).toFixed(1)}% p≥${r.min_buy_proba}</td>
+        <td>${num(r.research_sharpe_0_5)}</td>
+        <td>${pct(r.research_cagr_0_5)}</td>
+        <td>${pct(r.research_max_dd_0_5)}</td>
+        <td>${num(r.research_spy_sharpe_0_5)}</td>
+        <td>${num(r.score)}</td>
+      </tr>`;
+    })
+    .join("");
+  boardWrap.innerHTML = `
+    <table class="scan">
+      <thead>
+        <tr>
+          <th>Config</th><th>Settings</th>
+          <th>Research Sharpe@0.5</th><th>CAGR@0.5</th><th>MaxDD@0.5</th>
+          <th>SPY Sharpe@0.5</th><th>Score</th>
+        </tr>
+      </thead>
+      <tbody>${board}</tbody>
+    </table>
+  `;
+
+  hint.textContent =
+    "Selection never peeks at holdout. If holdout still loses to SPY after 0.5/2.0 bp, the strategy is weakly edged — not just a bad single split.";
+
+  // Chart
+  function draw() {
+    if (!canvas) return;
+    const series = w.holdout.return_pct || {};
+    const dates = series.dates || [];
+    const strat = series.strategy_pct || [];
+    const bh = series.buy_hold_pct || [];
+    const ctx = canvas.getContext("2d");
+    const cssW = canvas.clientWidth || 1000;
+    const cssH = 400;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = cssW * dpr;
+    canvas.height = cssH * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
+    if (!strat.length) {
+      ctx.fillStyle = "#6b8290";
+      ctx.fillText("No curve", 24, 40);
+      return;
+    }
+    const vals = strat.concat(bh);
+    let ymin = Math.min(0, ...vals);
+    let ymax = Math.max(0, ...vals);
+    const padY = (ymax - ymin) * 0.06 || 1;
+    ymin -= padY;
+    ymax += padY;
+    const pad = { l: 56, r: 16, t: 16, b: 36 };
+    const wdt = cssW - pad.l - pad.r;
+    const h = cssH - pad.t - pad.b;
+    const n = Math.max(dates.length - 1, 1);
+    const yAt = (v) => pad.t + h - ((v - ymin) / (ymax - ymin)) * h;
+    const xAt = (i) => pad.l + (wdt * i) / n;
+
+    ctx.strokeStyle = "rgba(18,35,46,0.08)";
+    ctx.beginPath();
+    for (let i = 0; i <= 4; i++) {
+      const y = pad.t + (h * i) / 4;
+      ctx.moveTo(pad.l, y);
+      ctx.lineTo(pad.l + wdt, y);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(18,35,46,0.25)";
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(pad.l, yAt(0));
+    ctx.lineTo(pad.l + wdt, yAt(0));
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = "#6b8290";
+    ctx.font = "12px Manrope, sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText(`${ymax.toFixed(0)}%`, pad.l - 6, pad.t + 4);
+    ctx.fillText(`${ymin.toFixed(0)}%`, pad.l - 6, pad.t + h);
+    ctx.textAlign = "left";
+
+    const plot = (arr, color, width, dashed) => {
+      ctx.beginPath();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.setLineDash(dashed ? [5, 4] : []);
+      arr.forEach((v, i) => {
+        const x = xAt(i);
+        const y = yAt(v);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+    };
+    plot(bh, "#94a3b8", 2, true);
+    plot(strat, "#0f766e", 2.5, false);
+    ctx.fillStyle = "#6b8290";
+    ctx.fillText(dates[0] || "", pad.l, cssH - 12);
+    ctx.fillText(dates.at(-1) || "", pad.l + wdt - 80, cssH - 12);
+  }
+  draw();
+  window.addEventListener("resize", draw);
+})();

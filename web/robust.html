@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Signal Tree — Robust walk-forward backtest</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Manrope:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <style>
+      .wrap {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 1.5rem clamp(1rem, 4vw, 2.5rem) 3rem;
+      }
+      .wrap h1 {
+        font-family: var(--display);
+        font-size: clamp(1.8rem, 4vw, 2.6rem);
+        margin: 0.2rem 0 0.5rem;
+      }
+      table.scan {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.9rem;
+        background: var(--panel);
+        border: 1px solid var(--stroke);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      table.scan th,
+      table.scan td {
+        text-align: left;
+        padding: 0.55rem 0.7rem;
+        border-bottom: 1px solid var(--stroke);
+        vertical-align: top;
+      }
+      table.scan th {
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+        background: rgba(30, 58, 95, 0.08);
+      }
+      tr.hl td {
+        background: rgba(250, 204, 21, 0.22);
+      }
+      tr.win td:first-child {
+        font-weight: 700;
+        color: var(--accent-deep);
+      }
+      #wf-chart {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        margin: 1rem 0 1.25rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="atmosphere" aria-hidden="true"></div>
+    <div class="wrap">
+      <p class="eyebrow">Robust-but-simple backtest end</p>
+      <h1>Walk-forward vs SPY</h1>
+      <p class="lede" style="max-width: 44rem">
+        Expanding walk-forward, purge gap, small config grid chosen on a research window only,
+        then locked holdout at 0 / 0.5 / 2.0 bp — same cost table style as the MLDT slot summary.
+      </p>
+      <div class="toolbar">
+        <a class="btn primary" href="./robust.html">Refresh</a>
+        <a class="btn ghost" href="./index.html">SPY train page</a>
+        <a class="btn ghost" href="./scan.html">Scanner</a>
+      </div>
+
+      <div class="chips" id="chips" style="display: flex; flex-wrap: wrap; gap: 0.5rem"></div>
+      <p class="note" id="verdict"></p>
+
+      <section class="section" style="margin: 1.5rem 0">
+        <div class="section-head">
+          <h2>Holdout return % (winner)</h2>
+          <p id="chart-caption"></p>
+        </div>
+        <div class="chart-panel">
+          <canvas id="wf-chart" width="1000" height="400"></canvas>
+        </div>
+        <div class="legend" id="legend"></div>
+      </section>
+
+      <section class="section" style="margin: 1.5rem 0">
+        <div class="section-head">
+          <h2>Winner holdout cost table</h2>
+          <p>Metric · Decision Tree · SPY buy &amp; hold — 0.5 bp rows highlighted</p>
+        </div>
+        <div id="cost-wrap"></div>
+      </section>
+
+      <section class="section" style="margin: 1.5rem 0">
+        <div class="section-head">
+          <h2>Research leaderboard</h2>
+          <p>Configs ranked by research Sharpe@0.5bp (holdout not used for picking)</p>
+        </div>
+        <div id="board-wrap"></div>
+      </section>
+
+      <p class="note" id="hint"></p>
+    </div>
+    <script src="./robust_data.js"></script>
+    <script src="./robust.js"></script>
+  </body>
+</html>
