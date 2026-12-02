@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-02T06:11:58.902790+00:00",
+  "generated_at_utc": "2026-12-02T09:15:20.287351+00:00",
   "ticker": "SPY",
   "targets": {
     "sharpe_min": 1.5,
@@ -2667,6 +2667,13 @@
           "highlight": true
         },
         {
+          "metric": "Total return, 0.5 bp",
+          "idea": 0.313196,
+          "spy": 1.01476,
+          "fmt": "pct",
+          "highlight": true
+        },
+        {
           "metric": "CAGR, 0.5 bp",
           "idea": 0.045624,
           "spy": 0.121539,
@@ -2694,6 +2701,12 @@
           "metric": "Sharpe, 2.0 bp",
           "idea": 1.183,
           "spy": 0.677
+        },
+        {
+          "metric": "Total return, 2.0 bp",
+          "idea": 0.286766,
+          "spy": 1.01476,
+          "fmt": "pct"
         },
         {
           "metric": "CAGR, 2.0 bp",
@@ -3367,6 +3380,13 @@
           "highlight": true
         },
         {
+          "metric": "Total return, 0.5 bp",
+          "idea": 0.068739,
+          "spy": 0.482221,
+          "fmt": "pct",
+          "highlight": true
+        },
+        {
           "metric": "CAGR, 0.5 bp",
           "idea": 0.024868,
           "spy": 0.156518,
@@ -3394,6 +3414,12 @@
           "metric": "Sharpe, 2.0 bp",
           "idea": 0.628,
           "spy": 0.969
+        },
+        {
+          "metric": "Total return, 2.0 bp",
+          "idea": 0.060426,
+          "spy": 0.482221,
+          "fmt": "pct"
         },
         {
           "metric": "CAGR, 2.0 bp",
@@ -4194,6 +4220,13 @@
           "highlight": true
         },
         {
+          "metric": "Total return, 0.5 bp",
+          "idea": 0.103135,
+          "spy": 1.01476,
+          "fmt": "pct",
+          "highlight": true
+        },
+        {
           "metric": "CAGR, 0.5 bp",
           "idea": 0.016202,
           "spy": 0.121539,
@@ -4221,6 +4254,12 @@
           "metric": "Sharpe, 2.0 bp",
           "idea": 0.124,
           "spy": 0.677
+        },
+        {
+          "metric": "Total return, 2.0 bp",
+          "idea": 0.04531,
+          "spy": 1.01476,
+          "fmt": "pct"
         },
         {
           "metric": "CAGR, 2.0 bp",
@@ -4894,6 +4933,13 @@
           "highlight": true
         },
         {
+          "metric": "Total return, 0.5 bp",
+          "idea": 0.259044,
+          "spy": 0.482221,
+          "fmt": "pct",
+          "highlight": true
+        },
+        {
           "metric": "CAGR, 0.5 bp",
           "idea": 0.088843,
           "spy": 0.156518,
@@ -4921,6 +4967,12 @@
           "metric": "Sharpe, 2.0 bp",
           "idea": 0.712,
           "spy": 0.969
+        },
+        {
+          "metric": "Total return, 2.0 bp",
+          "idea": 0.23494,
+          "spy": 0.482221,
+          "fmt": "pct"
         },
         {
           "metric": "CAGR, 2.0 bp",
@@ -5721,6 +5773,13 @@
           "highlight": true
         },
         {
+          "metric": "Total return, 0.5 bp",
+          "idea": 0.038224,
+          "spy": 1.01476,
+          "fmt": "pct",
+          "highlight": true
+        },
+        {
           "metric": "CAGR, 0.5 bp",
           "idea": 0.006161,
           "spy": 0.121539,
@@ -5748,6 +5807,12 @@
           "metric": "Sharpe, 2.0 bp",
           "idea": 0.159,
           "spy": 0.677
+        },
+        {
+          "metric": "Total return, 2.0 bp",
+          "idea": 0.026375,
+          "spy": 1.01476,
+          "fmt": "pct"
         },
         {
           "metric": "CAGR, 2.0 bp",
@@ -6421,6 +6486,13 @@
           "highlight": true
         },
         {
+          "metric": "Total return, 0.5 bp",
+          "idea": 0.144703,
+          "spy": 0.482221,
+          "fmt": "pct",
+          "highlight": true
+        },
+        {
           "metric": "CAGR, 0.5 bp",
           "idea": 0.051204,
           "spy": 0.156518,
@@ -6448,6 +6520,12 @@
           "metric": "Sharpe, 2.0 bp",
           "idea": 1.756,
           "spy": 0.969
+        },
+        {
+          "metric": "Total return, 2.0 bp",
+          "idea": 0.137751,
+          "spy": 0.482221,
+          "fmt": "pct"
         },
         {
           "metric": "CAGR, 2.0 bp",

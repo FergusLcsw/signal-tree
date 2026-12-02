@@ -212,6 +212,7 @@
           <tbody>
             <tr><td>Config</td><td colspan="2">${robustSrc.config?.name || "—"}</td></tr>
             <tr class="hl"><td>Sharpe, 0.5 bp</td><td>${num(hs.sharpe_0_5)}</td><td>${num(hs.spy_sharpe_0_5)}</td></tr>
+            <tr class="hl"><td>Total return, 0.5 bp</td><td>${pct(hs.total_return_0_5)}</td><td>${pct((robustSrc.holdout.cost_table || []).find((r) => r.metric === "Total return, 0.5 bp")?.spy ?? 0)}</td></tr>
             <tr class="hl"><td>CAGR, 0.5 bp</td><td>${pct(hs.cagr_0_5)}</td><td>${pct(hs.spy_cagr_0_5)}</td></tr>
             <tr class="hl"><td>Max drawdown, 0.5 bp</td><td>${pct(hs.max_dd_0_5)}</td><td>${pct(hs.spy_max_dd_0_5)}</td></tr>
             <tr class="hl"><td>|MaxDD|/CAGR, 0.5 bp</td><td>${num(hs.dd_cagr_ratio_0_5)}</td><td>${num(hs.spy_dd_cagr_ratio_0_5)}</td></tr>

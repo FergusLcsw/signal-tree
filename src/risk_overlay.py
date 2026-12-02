@@ -244,6 +244,13 @@ def cost_table_from_overlay_metrics(metrics_by_cost: dict) -> list[dict]:
             "highlight": True,
         },
         {
+            "metric": "Total return, 0.5 bp",
+            "idea": pct(half["total_return"]),
+            "spy": pct(half["buy_hold_total_return"]),
+            "fmt": "pct",
+            "highlight": True,
+        },
+        {
             "metric": "CAGR, 0.5 bp",
             "idea": pct(half["cagr"]),
             "spy": pct(half["buy_hold_cagr"]),
@@ -273,6 +280,12 @@ def cost_table_from_overlay_metrics(metrics_by_cost: dict) -> list[dict]:
             "fmt": "pct",
         },
         {"metric": "Sharpe, 2.0 bp", "idea": round(two["sharpe"], 3), "spy": round(two["buy_hold_sharpe"], 3)},
+        {
+            "metric": "Total return, 2.0 bp",
+            "idea": pct(two["total_return"]),
+            "spy": pct(two["buy_hold_total_return"]),
+            "fmt": "pct",
+        },
         {
             "metric": "CAGR, 2.0 bp",
             "idea": pct(two["cagr"]),
