@@ -73,6 +73,9 @@
         color: var(--warn);
         font-weight: 700;
       }
+      tr.hl td {
+        background: rgba(250, 204, 21, 0.22);
+      }
       .mono {
         font-family: ui-monospace, Consolas, monospace;
         font-size: 0.8rem;
@@ -101,6 +104,7 @@
       </p>
       <div class="toolbar">
         <a class="btn primary" href="./scan.html">刷新本页</a>
+        <a class="btn ghost" href="./robust.html">Robust holdout</a>
         <a class="btn ghost" href="./index.html">SPY 回测页</a>
         <a class="btn ghost" href="./paper.html">纸上账户</a>
       </div>
@@ -109,9 +113,9 @@
 
       <section class="section" style="margin: 1.5rem 0">
         <div class="section-head">
-          <h2>SPY 累计收益率（%）</h2>
-          <p>
-            只看 SPY：决策树策略 vs SPY 买入持有。纵轴为累计收益率 %，起点 0%。
+          <h2>SPY holdout return %（当前结果）</h2>
+          <p id="spy-chart-caption">
+            使用 robust 最近 holdout 配置（selective DT + SMA100 + vol 8%）vs SPY 买入持有。
           </p>
         </div>
         <div class="chart-panel">
@@ -123,8 +127,8 @@
 
       <section class="section" style="margin: 1.5rem 0">
         <div class="section-head">
-          <h2>SPY 策略 vs SPY 买入持有</h2>
-          <p>Sharpe、CAGR、Max DD 对照（你的想法 vs SPY）。</p>
+          <h2>SPY holdout 对照（@0.5 bp）</h2>
+          <p>与 robust 页同一结果：Sharpe、CAGR、MaxDD、|MaxDD|/CAGR。</p>
         </div>
         <div id="compare-wrap"></div>
       </section>
@@ -132,6 +136,7 @@
       <div id="table-wrap"></div>
       <p class="note" id="hint" style="margin-top: 1rem"></p>
     </div>
+    <script src="./robust_data.js"></script>
     <script src="./scan_data.js"></script>
     <script src="./scan.js"></script>
   </body>

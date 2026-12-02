@@ -1,13 +1,14 @@
 (() => {
   const D = window.SCAN_DATA;
+  const R = window.ROBUST_DATA;
   const money = (n) =>
     Number(n).toLocaleString(undefined, {
       style: "currency",
       currency: "USD",
       maximumFractionDigits: 2,
     });
-  const pct = (x) => `${(Number(x) * 100).toFixed(1)}%`;
-  const num = (x, d = 2) => Number(x).toFixed(d);
+  const pct = (x) => `${(Number(x) * 100).toFixed(2)}%`;
+  const num = (x, d = 3) => Number(x).toFixed(d);
 
   const chips = document.getElementById("chips");
   const meta = document.getElementById("meta");
@@ -17,46 +18,60 @@
   const canvas = document.getElementById("spy-equity");
   const legend = document.getElementById("spy-legend");
   const compareWrap = document.getElementById("compare-wrap");
+  const chartCaption = document.getElementById("spy-chart-caption");
+
+  // Prefer closest-holdout robust result for SPY chart + metrics
+  const robustSrc =
+    R &&
+    (R.closest_holdout && R.selection?.closest_holdout_to_targets !== R.selection?.winner
+      ? R.closest_holdout
+      : R?.closest_holdout || R?.winner);
 
   if (!D || !Array.isArray(D.results)) {
     meta.textContent =
       "还没有扫描结果。请先在项目根目录运行：python scan.py ，然后刷新本页。";
     hint.textContent = "命令示例：python scan.py";
-    return;
+  } else {
+    const c = D.counts || {};
+    chips.innerHTML = `
+      <span class="chip buy">买入 ${c.buy ?? 0}</span>
+      <span class="chip">持有 ${c.hold ?? 0}</span>
+      <span class="chip sell">卖出 ${c.sell ?? 0}</span>
+      <span class="chip">成功 ${D.n_ok}/${D.n_requested}</span>
+      ${
+        robustSrc
+          ? `<span class="chip">SPY robust: ${robustSrc.config?.name || R.selection?.closest_holdout_to_targets}</span>`
+          : ""
+      }
+    `;
+
+    meta.textContent =
+      `扫描时间（UTC） ${D.scanned_at_utc} · 数据源 Alpaca · ` +
+      `标签：${D.horizon_days} 日涨跌超过 ±${pct(D.threshold)} · ` +
+      `回测股数 ${D.shares}` +
+      (robustSrc
+        ? ` · SPY 图/表已切换为 robust closest holdout @0.5bp`
+        : "");
   }
 
-  const c = D.counts || {};
-  chips.innerHTML = `
-    <span class="chip buy">买入 ${c.buy ?? 0}</span>
-    <span class="chip">持有 ${c.hold ?? 0}</span>
-    <span class="chip sell">卖出 ${c.sell ?? 0}</span>
-    <span class="chip">成功 ${D.n_ok}/${D.n_requested}</span>
-  `;
+  const spyRow = D?.results?.find((r) => r.ticker === "SPY");
 
-  meta.textContent =
-    `扫描时间（UTC） ${D.scanned_at_utc} · 数据源 Alpaca · ` +
-    `标签：${D.horizon_days} 日涨跌超过 ±${pct(D.threshold)} · ` +
-    `回测股数 ${D.shares}`;
+  function robustSeries() {
+    const series = robustSrc?.holdout?.return_pct || {};
+    return {
+      dates: series.dates || [],
+      strategy: series.strategy_pct || [],
+      buyHold: series.buy_hold_pct || [],
+    };
+  }
 
-  const spyRow = D.results.find((r) => r.ticker === "SPY");
-  const spyBench = D.spy_benchmark;
-
-  function seriesPct(r) {
+  function scanSeries(r) {
     const ec = r?.equity_compare || {};
     if (ec.strategy_pct?.length) {
       return {
         dates: ec.dates,
         strategy: ec.strategy_pct,
         buyHold: ec.buy_hold_pct || [],
-      };
-    }
-    if (ec.strategy?.length) {
-      const s0 = ec.strategy[0] || 100;
-      const b0 = (ec.buy_hold && ec.buy_hold[0]) || 100;
-      return {
-        dates: ec.dates,
-        strategy: ec.strategy.map((v) => (v / s0 - 1) * 100),
-        buyHold: (ec.buy_hold || []).map((v) => (v / b0 - 1) * 100),
       };
     }
     return { dates: [], strategy: [], buyHold: [] };
@@ -73,18 +88,18 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssW, cssH);
 
-    if (!spyRow) {
-      ctx.fillStyle = "#6b8290";
-      ctx.font = "14px Manrope, sans-serif";
-      ctx.fillText("扫描结果中没有 SPY。请在 universe.txt 加入 SPY 后重跑 python scan.py。", 24, 40);
-      return;
-    }
-
-    const series = seriesPct(spyRow);
+    const series = robustSrc ? robustSeries() : scanSeries(spyRow);
     const vals = series.strategy.concat(series.buyHold);
     if (!vals.length) {
       ctx.fillStyle = "#6b8290";
-      ctx.fillText("没有 SPY 收益曲线数据", 24, 40);
+      ctx.font = "14px Manrope, sans-serif";
+      ctx.fillText(
+        robustSrc
+          ? "No robust holdout curve yet. Run: python robust_backtest.py"
+          : "扫描结果中没有 SPY 曲线。请重跑 python scan.py。",
+        24,
+        40
+      );
       return;
     }
 
@@ -111,7 +126,6 @@
     const yAt = (v) => pad.t + h - ((v - ymin) / (ymax - ymin)) * h;
     const xAt = (i) => pad.l + (w * i) / n;
 
-    // zero line
     ctx.strokeStyle = "rgba(18,35,46,0.25)";
     ctx.setLineDash([3, 3]);
     ctx.beginPath();
@@ -151,35 +165,62 @@
     ctx.fillText(String(series.dates[0] || ""), pad.l, cssH - 12);
     ctx.fillText(String(series.dates.at(-1) || ""), pad.l + w - 80, cssH - 12);
 
+    const cfgName = robustSrc?.config?.name || "scan SPY DT";
     if (legend) {
       legend.innerHTML = `
-        <span><i class="swatch" style="background:#0f766e"></i>Decision Tree (SPY)</span>
+        <span><i class="swatch" style="background:#0f766e"></i>${cfgName}</span>
         <span><i class="swatch" style="background:#94a3b8"></i>SPY Buy &amp; Hold</span>
       `;
     }
 
-    const bt = spyRow.backtest || {};
-    equityNote.textContent =
-      `SPY 持有期 ${bt.test_start || ""} → ${bt.test_end || ""} · ` +
-      `策略累计 ${pct(bt.total_return ?? 0)} / CAGR ${pct(bt.cagr ?? 0)} · ` +
-      `买入持有 ${pct(bt.buy_hold_return ?? 0)} / CAGR ${pct(bt.buy_hold_cagr ?? 0)}`;
+    if (chartCaption && robustSrc) {
+      chartCaption.textContent =
+        `SPY walk-forward holdout from ${R.holdout_start} · showing ${cfgName} · costs one-way bp`;
+    }
+
+    if (robustSrc) {
+      const hs = robustSrc.holdout.summary || {};
+      equityNote.textContent =
+        `Holdout ${R.holdout_start} → · Sharpe@0.5bp ${num(hs.sharpe_0_5)} · ` +
+        `CAGR ${pct(hs.cagr_0_5)} · MaxDD ${pct(hs.max_dd_0_5)} · |DD|/CAGR ${num(hs.dd_cagr_ratio_0_5)}`;
+    } else if (spyRow) {
+      const bt = spyRow.backtest || {};
+      equityNote.textContent =
+        `SPY 持有期 ${bt.test_start || ""} → ${bt.test_end || ""} · ` +
+        `策略累计 ${pct(bt.total_return ?? 0)} / CAGR ${pct(bt.cagr ?? 0)}`;
+    }
   }
 
   drawSpyChart();
   window.addEventListener("resize", drawSpyChart);
 
   if (compareWrap) {
-    if (!spyRow) {
-      compareWrap.innerHTML =
-        `<p class="note">没有 SPY 结果，无法对照。请在 universe.txt 加入 SPY 后重跑 scan.py。</p>`;
-    } else {
+    if (robustSrc) {
+      const hs = robustSrc.holdout.summary || {};
+      const ideaPass = `${!!hs.beats_sharpe_1_5} / ${!!hs.beats_ratio_lt_1}`;
+      const spyPass = `${Number(hs.spy_sharpe_0_5) >= 1.5} / ${Number(hs.spy_dd_cagr_ratio_0_5) <= 0.2}`;
+      compareWrap.innerHTML = `
+        <table class="scan">
+          <thead>
+            <tr>
+              <th>Metric</th>
+              <th>Your idea (DT + overlay)</th>
+              <th>SPY buy &amp; hold</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Config</td><td colspan="2">${robustSrc.config?.name || "—"}</td></tr>
+            <tr class="hl"><td>Sharpe, 0.5 bp</td><td>${num(hs.sharpe_0_5)}</td><td>${num(hs.spy_sharpe_0_5)}</td></tr>
+            <tr class="hl"><td>CAGR, 0.5 bp</td><td>${pct(hs.cagr_0_5)}</td><td>${pct(hs.spy_cagr_0_5)}</td></tr>
+            <tr class="hl"><td>Max drawdown, 0.5 bp</td><td>${pct(hs.max_dd_0_5)}</td><td>${pct(hs.spy_max_dd_0_5)}</td></tr>
+            <tr class="hl"><td>|MaxDD|/CAGR, 0.5 bp</td><td>${num(hs.dd_cagr_ratio_0_5)}</td><td>${num(hs.spy_dd_cagr_ratio_0_5)}</td></tr>
+            <tr><td>Sharpe, 2.0 bp</td><td>${num(hs.sharpe_2)}</td><td>${num(hs.spy_sharpe_0_5)}</td></tr>
+            <tr class="hl"><td>Targets @0.5bp (Sharpe≥1.5, |DD|/CAGR≤0.2)</td><td>${ideaPass}</td><td>${spyPass}</td></tr>
+          </tbody>
+        </table>
+      `;
+    } else if (spyRow) {
       const bt = spyRow.backtest || {};
-      const bench = spyBench || {
-        cagr: bt.buy_hold_cagr,
-        sharpe: bt.buy_hold_sharpe,
-        max_drawdown: bt.buy_hold_max_drawdown,
-        total_return: bt.buy_hold_return,
-      };
       compareWrap.innerHTML = `
         <table class="scan">
           <thead>
@@ -190,70 +231,60 @@
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>Total return</td>
-              <td>${pct(bt.total_return ?? 0)}</td>
-              <td>${pct(bench.total_return ?? bt.buy_hold_return ?? 0)}</td>
-            </tr>
-            <tr>
-              <td>CAGR</td>
-              <td>${pct(bt.cagr ?? 0)}</td>
-              <td>${pct(bench.cagr ?? bt.buy_hold_cagr ?? 0)}</td>
-            </tr>
-            <tr>
-              <td>Sharpe (ann.)</td>
-              <td class="mono">${num(bt.sharpe ?? 0)}</td>
-              <td class="mono">${num(bench.sharpe ?? bt.buy_hold_sharpe ?? 0)}</td>
-            </tr>
-            <tr>
-              <td>Max drawdown</td>
-              <td>${pct(bt.max_drawdown ?? 0)}</td>
-              <td>${pct(bench.max_drawdown ?? bt.buy_hold_max_drawdown ?? 0)}</td>
-            </tr>
+            <tr><td>CAGR</td><td>${pct(bt.cagr ?? 0)}</td><td>${pct(bt.buy_hold_cagr ?? 0)}</td></tr>
+            <tr><td>Sharpe</td><td>${num(bt.sharpe ?? 0)}</td><td>${num(bt.buy_hold_sharpe ?? 0)}</td></tr>
+            <tr><td>Max drawdown</td><td>${pct(bt.max_drawdown ?? 0)}</td><td>${pct(bt.buy_hold_max_drawdown ?? 0)}</td></tr>
           </tbody>
         </table>
       `;
+    } else {
+      compareWrap.innerHTML = `<p class="note">No SPY robust/scan result yet.</p>`;
     }
   }
 
-  const rows = D.results
-    .map((r) => {
-      const cls = r.signal_label === "buy" ? "buy" : r.signal_label === "sell" ? "sell" : "";
-      const buyP = r.probabilities?.buy != null ? pct(r.probabilities.buy) : "—";
-      const sellP = r.probabilities?.sell != null ? pct(r.probabilities.sell) : "—";
-      const holdP = r.probabilities?.hold != null ? pct(r.probabilities.hold) : "—";
-      const bt = r.backtest || {};
-      return `<tr class="${cls}">
-        <td><strong>${r.ticker}</strong><div class="mono">${r.as_of}</div></td>
-        <td>${r.signal_label_zh}<div class="mono">${r.signal_label}</div></td>
-        <td>${money(r.close)}</td>
-        <td>买 ${buyP}<br/>持 ${holdP}<br/>卖 ${sellP}</td>
-        <td>${pct(bt.total_return ?? 0)}<div class="mono">BH ${pct(bt.buy_hold_return ?? 0)}</div></td>
-        <td class="mono">${num(bt.sharpe ?? 0)}<div>CAGR ${pct(bt.cagr ?? 0)}</div></td>
-        <td>${r.suggested_shares || 0}<div class="mono">${money(r.suggested_notional || 0)}</div></td>
-        <td class="mono">${r.holdout_accuracy ?? "—"}</td>
-      </tr>`;
-    })
-    .join("");
+  if (D && Array.isArray(D.results) && wrap) {
+    const rows = D.results
+      .map((r) => {
+        const cls = r.signal_label === "buy" ? "buy" : r.signal_label === "sell" ? "sell" : "";
+        const buyP = r.probabilities?.buy != null ? pct(r.probabilities.buy) : "—";
+        const sellP = r.probabilities?.sell != null ? pct(r.probabilities.sell) : "—";
+        const holdP = r.probabilities?.hold != null ? pct(r.probabilities.hold) : "—";
+        const bt = r.backtest || {};
+        return `<tr class="${cls}">
+          <td><strong>${r.ticker}</strong><div class="mono">${r.as_of}</div></td>
+          <td>${r.signal_label_zh}<div class="mono">${r.signal_label}</div></td>
+          <td>${money(r.close)}</td>
+          <td>买 ${buyP}<br/>持 ${holdP}<br/>卖 ${sellP}</td>
+          <td>${pct(bt.total_return ?? 0)}<div class="mono">BH ${pct(bt.buy_hold_return ?? 0)}</div></td>
+          <td class="mono">${num(bt.sharpe ?? 0, 2)}<div>CAGR ${pct(bt.cagr ?? 0)}</div></td>
+          <td>${r.suggested_shares || 0}<div class="mono">${money(r.suggested_notional || 0)}</div></td>
+          <td class="mono">${r.holdout_accuracy ?? "—"}</td>
+        </tr>`;
+      })
+      .join("");
 
-  wrap.innerHTML = `
-    <table class="scan">
-      <thead>
-        <tr>
-          <th>代码 / 日期</th>
-          <th>信号</th>
-          <th>收盘价</th>
-          <th>概率</th>
-          <th>总收益 / BH</th>
-          <th>Sharpe / CAGR</th>
-          <th>建议股数 / 金额</th>
-          <th>样本外准确率</th>
-        </tr>
-      </thead>
-      <tbody>${rows || `<tr><td colspan="8">没有结果</td></tr>`}</tbody>
-    </table>
-  `;
+    wrap.innerHTML = `
+      <table class="scan">
+        <thead>
+          <tr>
+            <th>代码 / 日期</th>
+            <th>信号</th>
+            <th>收盘价</th>
+            <th>概率</th>
+            <th>总收益 / BH</th>
+            <th>Sharpe / CAGR</th>
+            <th>建议股数 / 金额</th>
+            <th>样本外准确率</th>
+          </tr>
+        </thead>
+        <tbody>${rows || `<tr><td colspan="8">没有结果</td></tr>`}</tbody>
+      </table>
+    `;
+  }
 
-  hint.textContent =
-    "说明：上方收益图只展示 SPY（策略 vs 买入持有）。下方表格仍是多标的扫描信号。";
+  if (hint) {
+    hint.textContent = robustSrc
+      ? "上方 SPY 图/表 = robust closest holdout（与 robust.html / PDF 一致）。下方表格仍是多标的扫描信号。"
+      : "说明：上方收益图只展示 SPY。下方表格仍是多标的扫描信号。先跑 python robust_backtest.py 可同步当前结果。";
+  }
 })();
