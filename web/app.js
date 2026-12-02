@@ -11,9 +11,9 @@
   const strip = document.getElementById("stat-strip");
   const stats = [
     { label: "Test accuracy", value: pct(D.test.accuracy), tone: "warn" },
-    { label: "Test macro-F1", value: D.test.macro_f1.toFixed(3), tone: "warn" },
-    { label: "Strategy return", value: pct(D.backtest.total_return), tone: "good" },
+    { label: "Strategy CAGR", value: pct(D.backtest.cagr ?? D.backtest.total_return), tone: "good" },
     { label: "Sharpe", value: D.backtest.sharpe.toFixed(2), tone: "good" },
+    { label: "Max DD", value: pct(D.backtest.max_drawdown), tone: "warn" },
   ];
   strip.innerHTML = stats
     .map(
@@ -32,21 +32,23 @@
     `in market ${pct(D.backtest.time_in_market)} of days.`;
 
   document.getElementById("equity-caption").textContent =
-    `Alpaca SPY daily · ${shares} shares · ±${pct(D.threshold)} · ${D.test_start} to ${D.test_end}`;
+    `Alpaca SPY daily · cumulative return % · ${shares} shares · ±${pct(D.threshold)} · ${D.test_start} to ${D.test_end}`;
   const reportNote = document.getElementById("report-note");
   if (reportNote) {
     reportNote.textContent =
       `Training report from Alpaca bars (1d ±${pct(D.threshold)}, ${shares} shares). ` +
-      `Strategy final equity ≈ ${money(D.backtest.final_equity)} vs buy & hold ≈ ${money(D.backtest.buy_hold_final)}.`;
+      `Strategy CAGR ${pct(D.backtest.cagr ?? 0)} / Sharpe ${D.backtest.sharpe.toFixed(2)} / Max DD ${pct(D.backtest.max_drawdown)} ` +
+      `vs SPY BH CAGR ${pct(D.backtest.buy_hold_cagr ?? 0)} / Max DD ${pct(D.backtest.buy_hold_max_drawdown)}.`;
   }
 
   document.getElementById("equity-legend").innerHTML = `
-    <span><i class="swatch" style="background:var(--line-a)"></i>Decision Tree</span>
-    <span><i class="swatch" style="background:var(--line-b)"></i>Buy &amp; Hold</span>
+    <span><i class="swatch" style="background:var(--line-a)"></i>Decision Tree (%)</span>
+    <span><i class="swatch" style="background:var(--line-b)"></i>SPY Buy &amp; Hold (%)</span>
   `;
 
   const btRows = [
     ["Total return", pct(D.backtest.total_return), pct(D.backtest.buy_hold_return)],
+    ["CAGR", pct(D.backtest.cagr ?? 0), pct(D.backtest.buy_hold_cagr ?? 0)],
     ["Sharpe (ann.)", D.backtest.sharpe.toFixed(2), D.backtest.buy_hold_sharpe.toFixed(2)],
     ["Max drawdown", pct(D.backtest.max_drawdown), pct(D.backtest.buy_hold_max_drawdown)],
     ["Final equity", money(D.backtest.final_equity), money(D.backtest.buy_hold_final)],
@@ -54,7 +56,7 @@
   ];
   fillTable(
     document.getElementById("backtest-table"),
-    ["Metric", "Decision Tree", "Buy & Hold"],
+    ["Metric", "Decision Tree", "SPY Buy & Hold"],
     btRows
   );
 
@@ -86,7 +88,13 @@
     .join("");
   document.getElementById("rules").textContent = D.tree_rules_preview;
 
-  drawEquityChart(document.getElementById("equity-chart"), D.equity_curve, D.buy_hold_curve);
+  const retCurve =
+    D.return_pct_curve ||
+    toReturnPct(D.equity_curve);
+  const bhRetCurve =
+    D.buy_hold_return_pct_curve ||
+    toReturnPct(D.buy_hold_curve);
+  drawEquityChart(document.getElementById("equity-chart"), retCurve, bhRetCurve);
   drawImportanceChart(document.getElementById("importance-chart"), D.feature_importances);
   drawCvChart(document.getElementById("cv-chart"), D.cv_macro_f1, D.cv_macro_f1_mean);
 
@@ -110,6 +118,15 @@
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   }
 
+  function toReturnPct(curve) {
+    if (!curve?.length) return [];
+    const base = curve[0].value;
+    return curve.map((p) => ({
+      date: p.date,
+      value: base ? ((p.value / base - 1) * 100) : 0,
+    }));
+  }
+
   function drawEquityChart(canvas, equity, buyHold) {
     const ctx = canvas.getContext("2d");
     const dpr = window.devicePixelRatio || 1;
@@ -123,8 +140,11 @@
     const w = cssW - pad.l - pad.r;
     const h = cssH - pad.t - pad.b;
     const ys = equity.map((p) => p.value).concat(buyHold.map((p) => p.value));
-    const yMin = Math.min(...ys) * 0.98;
-    const yMax = Math.max(...ys) * 1.02;
+    let yMin = Math.min(0, ...ys);
+    let yMax = Math.max(0, ...ys);
+    const padY = (yMax - yMin) * 0.06 || 1;
+    yMin -= padY;
+    yMax += padY;
     const n = equity.length;
 
     ctx.clearRect(0, 0, cssW, cssH);
@@ -140,11 +160,20 @@
       ctx.fillStyle = cssVar("--muted");
       ctx.font = "12px Manrope, sans-serif";
       ctx.textAlign = "right";
-      ctx.fillText(money(val), pad.l - 8, y + 4);
+      ctx.fillText(`${val.toFixed(0)}%`, pad.l - 8, y + 4);
     }
 
     const xAt = (i) => pad.l + (w * i) / Math.max(n - 1, 1);
     const yAt = (v) => pad.t + h * (1 - (v - yMin) / (yMax - yMin));
+
+    // zero line
+    ctx.strokeStyle = "rgba(18,35,46,0.25)";
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(pad.l, yAt(0));
+    ctx.lineTo(pad.l + w, yAt(0));
+    ctx.stroke();
+    ctx.setLineDash([]);
 
     function path(series, color, width) {
       ctx.beginPath();
@@ -257,7 +286,7 @@
   }
 
   window.addEventListener("resize", () => {
-    drawEquityChart(document.getElementById("equity-chart"), D.equity_curve, D.buy_hold_curve);
+    drawEquityChart(document.getElementById("equity-chart"), retCurve, bhRetCurve);
     drawImportanceChart(document.getElementById("importance-chart"), D.feature_importances);
     drawCvChart(document.getElementById("cv-chart"), D.cv_macro_f1, D.cv_macro_f1_mean);
   });

@@ -6,6 +6,7 @@ For each symbol in universe.txt:
   1) download daily bars from Alpaca
   2) train a tree on that symbol's own history (same 买入/持有/卖出 rule)
   3) predict the latest bar → buy / hold / sell
+  4) backtest 72-share long/flat on the holdout window (for equity comparison)
 
 Usage:
   python scan.py
@@ -29,6 +30,7 @@ from sklearn.tree import DecisionTreeClassifier
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
+from src.backtest import run_backtest
 from src.config import load_env
 from src.data import fetch_ohlcv
 from src.features import (
@@ -55,7 +57,6 @@ def load_universe(path: Path) -> list[str]:
         if not line or line.startswith("#"):
             continue
         tickers.append(line.upper())
-    # preserve order, drop dupes
     seen: set[str] = set()
     out: list[str] = []
     for t in tickers:
@@ -65,12 +66,32 @@ def load_universe(path: Path) -> list[str]:
     return out
 
 
+def _downsample_equity(equity: pd.Series, buy_hold: pd.Series, max_points: int = 90) -> dict:
+    """Cumulative return curves in percent (0% at start) for cross-ticker comparison."""
+    if equity.empty:
+        return {"dates": [], "strategy_pct": [], "buy_hold_pct": []}
+    strat = equity.astype(float)
+    bh = buy_hold.astype(float)
+    strat_pct = (strat / float(strat.iloc[0]) - 1.0) * 100.0
+    bh_pct = (bh / float(bh.iloc[0]) - 1.0) * 100.0
+    if len(strat_pct) > max_points:
+        step = max(1, len(strat_pct) // max_points)
+        strat_pct = strat_pct.iloc[::step]
+        bh_pct = bh_pct.reindex(strat_pct.index)
+    return {
+        "dates": [d.strftime("%Y-%m-%d") for d in strat_pct.index],
+        "strategy_pct": [round(float(v), 2) for v in strat_pct.values],
+        "buy_hold_pct": [round(float(v), 2) for v in bh_pct.values],
+    }
+
+
 def fit_symbol_model(
     ticker: str,
     horizon: int,
     threshold: float,
     max_depth: int,
     min_samples_leaf: int,
+    shares: int,
 ) -> dict:
     cache = CACHE_DIR / f"{ticker}_ohlcv.csv"
     ohlcv = fetch_ohlcv(ticker, start="2016-01-01", cache_path=cache, force_refresh=True)
@@ -78,7 +99,6 @@ def fit_symbol_model(
     if len(X) < max(200, min_samples_leaf * 5):
         raise RuntimeError(f"{ticker}: not enough rows after feature/label drop ({len(X)})")
 
-    # Fit on all available history for scanning (latest signal); keep a simple holdout metric
     split = int(len(X) * 0.75)
     model = DecisionTreeClassifier(
         max_depth=max_depth,
@@ -87,9 +107,14 @@ def fit_symbol_model(
         random_state=42,
     )
     model.fit(X.iloc[:split], y.iloc[:split])
-    test_acc = float((model.predict(X.iloc[split:]) == y.iloc[split:]).mean()) if split < len(X) else None
+    y_hat = model.predict(X.iloc[split:])
+    test_acc = float((y_hat == y.iloc[split:]).mean()) if split < len(X) else None
 
-    # Refit on full sample for the live scan decision
+    # Holdout backtest (same window as accuracy) for equity comparison charts
+    test_close = prices.loc[X.iloc[split:].index, "close"]
+    bt = run_backtest(test_close, y_hat, shares=shares)
+    equity_cmp = _downsample_equity(bt.equity_curve, bt.buy_hold)
+
     live = DecisionTreeClassifier(
         max_depth=max_depth,
         min_samples_leaf=min_samples_leaf,
@@ -111,7 +136,10 @@ def fit_symbol_model(
         }
 
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
-    joblib.dump({"model": live, "feature_names": FEATURE_COLUMNS, "ticker": ticker}, MODELS_DIR / f"{ticker}.joblib")
+    joblib.dump(
+        {"model": live, "feature_names": FEATURE_COLUMNS, "ticker": ticker},
+        MODELS_DIR / f"{ticker}.joblib",
+    )
 
     return {
         "ticker": ticker,
@@ -125,6 +153,22 @@ def fit_symbol_model(
         "n_bars": int(len(ohlcv)),
         "n_train_rows": int(len(X)),
         "holdout_accuracy": None if test_acc is None else round(test_acc, 4),
+        "backtest": {
+            "total_return": round(bt.metrics["total_return"], 4),
+            "buy_hold_return": round(bt.metrics["buy_hold_return"], 4),
+            "cagr": round(bt.metrics["cagr"], 4),
+            "buy_hold_cagr": round(bt.metrics["buy_hold_cagr"], 4),
+            "sharpe": round(bt.metrics["sharpe"], 4),
+            "buy_hold_sharpe": round(bt.metrics["buy_hold_sharpe"], 4),
+            "max_drawdown": round(bt.metrics["max_drawdown"], 4),
+            "buy_hold_max_drawdown": round(bt.metrics["buy_hold_max_drawdown"], 4),
+            "final_equity": round(bt.metrics["final_equity"], 2),
+            "buy_hold_final": round(bt.metrics["buy_hold_final"], 2),
+            "n_days": int(bt.metrics["n_days"]),
+            "test_start": str(test_close.index.min().date()),
+            "test_end": str(test_close.index.max().date()),
+        },
+        "equity_compare": equity_cmp,
         "features": {k: round(float(row[k]), 6) for k in FEATURE_COLUMNS},
     }
 
@@ -136,7 +180,7 @@ def main() -> int:
     parser.add_argument("--threshold", type=float, default=DEFAULT_THRESHOLD)
     parser.add_argument("--max-depth", type=int, default=5)
     parser.add_argument("--min-samples-leaf", type=int, default=40)
-    parser.add_argument("--shares", type=int, default=72, help="Suggested size when signal is buy")
+    parser.add_argument("--shares", type=int, default=72, help="Share size for buy + equity backtest")
     parser.add_argument("--buys-only", action="store_true", help="Print/save only 买入 rows")
     parser.add_argument("--limit", type=int, default=0, help="Scan only first N tickers (0=all)")
     args = parser.parse_args()
@@ -167,21 +211,24 @@ def main() -> int:
                 threshold=args.threshold,
                 max_depth=args.max_depth,
                 min_samples_leaf=args.min_samples_leaf,
+                shares=args.shares,
             )
             row["suggested_shares"] = args.shares if row["signal"] == 1 else 0
             row["suggested_notional"] = (
                 round(args.shares * row["close"], 2) if row["signal"] == 1 else 0.0
             )
             results.append(row)
+            bt = row["backtest"]
             print(
                 f"    {row['signal_label_zh']}/{row['signal_label']}  "
-                f"close={row['close']:.2f}  holdout_acc={row['holdout_accuracy']}"
+                f"close={row['close']:.2f}  "
+                f"holdout_acc={row['holdout_accuracy']}  "
+                f"strat_ret={bt['total_return']:.3f}  bh_ret={bt['buy_hold_return']:.3f}"
             )
-        except Exception as e:  # noqa: BLE001 — continue scanning other names
+        except Exception as e:  # noqa: BLE001
             errors.append({"ticker": ticker, "error": str(e)})
             print(f"    ERROR: {e}")
 
-    # Sort: buys first, then by buy probability if present
     def sort_key(r: dict):
         buy_p = 0.0
         if r.get("probabilities") and "buy" in r["probabilities"]:
@@ -190,6 +237,30 @@ def main() -> int:
 
     results_sorted = sorted(results, key=sort_key)
     visible = [r for r in results_sorted if (not args.buys_only) or r["signal"] == 1]
+
+    spy_row = next((r for r in results if r["ticker"] == "SPY"), None)
+    spy_benchmark = None
+    if spy_row is not None:
+        sbt = spy_row["backtest"]
+        # SPY buy & hold is the market reference for every idea
+        spy_benchmark = {
+            "ticker": "SPY",
+            "total_return": sbt["buy_hold_return"],
+            "cagr": sbt["buy_hold_cagr"],
+            "sharpe": sbt["buy_hold_sharpe"],
+            "max_drawdown": sbt["buy_hold_max_drawdown"],
+            "test_start": sbt["test_start"],
+            "test_end": sbt["test_end"],
+            "n_days": sbt["n_days"],
+        }
+        for r in visible:
+            bt = r["backtest"]
+            r["vs_spy"] = {
+                "cagr_diff": round(bt["cagr"] - spy_benchmark["cagr"], 4),
+                "max_drawdown_diff": round(bt["max_drawdown"] - spy_benchmark["max_drawdown"], 4),
+                "sharpe_diff": round(bt["sharpe"] - spy_benchmark["sharpe"], 4),
+                "total_return_diff": round(bt["total_return"] - spy_benchmark["total_return"], 4),
+            }
 
     payload = {
         "scanned_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -206,11 +277,14 @@ def main() -> int:
             "hold": sum(1 for r in results if r["signal"] == 0),
             "sell": sum(1 for r in results if r["signal"] == -1),
         },
+        "spy_benchmark": spy_benchmark,
         "results": visible,
         "errors": errors,
         "note": (
-            "Each ticker gets its own Decision Tree trained on that ticker's Alpaca history. "
-            "买入 → suggested long shares; 持有/卖出 → flat (no short)."
+            "Each ticker gets its own Decision Tree on Alpaca history. "
+            "Charts show cumulative return in percent. "
+            "Metrics compare each idea vs SPY buy & hold (CAGR, Max DD, Sharpe). "
+            "买入 → long shares; 持有/卖出 → flat."
         ),
     }
 
@@ -224,11 +298,15 @@ def main() -> int:
     )
 
     print("\n=== Scan summary ===")
-    print(f"买入/buy: {payload['counts']['buy']}  持有/hold: {payload['counts']['hold']}  卖出/sell: {payload['counts']['sell']}")
+    print(
+        f"买入/buy: {payload['counts']['buy']}  "
+        f"持有/hold: {payload['counts']['hold']}  "
+        f"卖出/sell: {payload['counts']['sell']}"
+    )
     print(f"Wrote {out_json}")
     print(f"Wrote {web_js}")
-    print("Open web/scan.html via:  cd web && python -m http.server 8001")
-    return 0 if not errors else 0  # still success if some tickers failed
+    print("Open: cd web && python -m http.server 8001  →  http://127.0.0.1:8001/scan.html")
+    return 0
 
 
 if __name__ == "__main__":

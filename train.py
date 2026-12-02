@@ -51,6 +51,12 @@ def _downsample_series(series: pd.Series, max_points: int = 180) -> list[dict]:
     ]
 
 
+def _to_return_pct(series: pd.Series) -> pd.Series:
+    """Convert a level series to cumulative return in percent (0 at start)."""
+    s = series.astype(float)
+    return (s / float(s.iloc[0]) - 1.0) * 100.0
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train SPY decision-tree strategy")
     parser.add_argument("--horizon", type=int, default=DEFAULT_HORIZON, help="Forward days for label")
@@ -118,10 +124,13 @@ def main() -> None:
     axes[0].set_title("Feature importance (Gini)")
     axes[0].set_xlabel("Importance")
 
-    axes[1].plot(bt.equity_curve.index, bt.equity_curve.values, label="Decision Tree", color="#0f766e")
-    axes[1].plot(bt.buy_hold.index, bt.buy_hold.values, label=f"Buy & Hold ({shares} sh)", color="#94a3b8", linestyle="--")
-    axes[1].set_title(f"{TICKER} equity — {horizon}d ±{threshold:.1%}, {shares} shares")
-    axes[1].set_ylabel("Equity ($)")
+    strat_pct = _to_return_pct(bt.equity_curve)
+    bh_pct = _to_return_pct(bt.buy_hold)
+    axes[1].plot(strat_pct.index, strat_pct.values, label="Decision Tree", color="#0f766e")
+    axes[1].plot(bh_pct.index, bh_pct.values, label=f"Buy & Hold ({shares} sh)", color="#94a3b8", linestyle="--")
+    axes[1].axhline(0.0, color="#94a3b8", linewidth=0.8, alpha=0.6)
+    axes[1].set_title(f"{TICKER} return % — {horizon}d ±{threshold:.1%}, {shares} shares")
+    axes[1].set_ylabel("Cumulative return (%)")
     axes[1].legend()
     fig.tight_layout()
     report_png = OUTPUTS / "training_report.png"
@@ -196,6 +205,8 @@ def main() -> None:
         },
         "equity_curve": _downsample_series(bt.equity_curve),
         "buy_hold_curve": _downsample_series(bt.buy_hold),
+        "return_pct_curve": _downsample_series(strat_pct),
+        "buy_hold_return_pct_curve": _downsample_series(bh_pct),
         "tree_rules_preview": "\n".join(result.tree_rules.splitlines()[:40]),
         "ml_takeaways": [
             f"Labels use a {horizon}-day forward close: >+{threshold:.1%} 买入, <-{threshold:.1%} 卖出, else 持有.",

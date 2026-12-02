@@ -100,16 +100,27 @@ def _performance_metrics(
     total_strat = float(equity.iloc[-1] / equity.iloc[0] - 1.0)
     total_bh = float(buy_hold.iloc[-1] / buy_hold.iloc[0] - 1.0)
     exposure = float((strat_ret != 0).mean())
+    n_days = int(len(equity))
+
+    def _cagr(total_return: float, days: int) -> float:
+        if days <= 0:
+            return 0.0
+        years = days / 252.0
+        if years <= 0:
+            return 0.0
+        return float((1.0 + total_return) ** (1.0 / years) - 1.0)
 
     return {
         "total_return": total_strat,
         "buy_hold_return": total_bh,
+        "cagr": _cagr(total_strat, n_days),
+        "buy_hold_cagr": _cagr(total_bh, n_days),
         "sharpe": _sharpe(strat_ret),
         "buy_hold_sharpe": _sharpe(market_ret),
         "max_drawdown": _max_drawdown(equity),
         "buy_hold_max_drawdown": _max_drawdown(buy_hold),
         "time_in_market": exposure,
-        "n_days": int(len(equity)),
+        "n_days": n_days,
         "final_equity": float(equity.iloc[-1]),
         "buy_hold_final": float(buy_hold.iloc[-1]),
     }
