@@ -1,8 +1,11 @@
-"""Simple risk overlays on top of a long/flat signal.
+"""Risk overlays on top of a long/flat signal.
 
-Keeps the Decision Tree idea, but sizes exposure with:
+Keeps the Decision Tree idea, but sizes / gates exposure with:
   - optional SMA trend gate (only risk-on if price > SMA)
   - volatility targeting (scale position toward a target annualized vol)
+  - crash cooldown (flatten after a large down day)
+  - hard vol gate (flatten when realized vol is too high)
+  - price drawdown cooldown (flatten after a peak-to-trough shock)
 
 All decisions at close t earn the return from t → t+1 (no look-ahead).
 """
@@ -11,6 +14,54 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+
+
+def apply_signal_filters(
+    close: pd.Series,
+    signal: pd.Series,
+    *,
+    crash_shock: float | None = None,
+    crash_cool_days: int = 0,
+    vol_cap: float | None = None,
+    vol_window: int = 20,
+    price_dd_limit: float | None = None,
+    price_dd_cool_days: int = 0,
+) -> pd.Series:
+    """Asymmetric risk filters on the raw {0,1} signal (still pre-shift)."""
+    close = close.astype(float)
+    out = signal.reindex(close.index).fillna(0).astype(float).copy()
+    ret = close.pct_change().fillna(0.0)
+
+    if crash_shock is not None and crash_cool_days > 0:
+        left = 0
+        for i in range(len(close)):
+            if i > 0 and float(ret.iloc[i]) <= float(crash_shock):
+                left = int(crash_cool_days)
+            if left > 0:
+                out.iloc[i] = 0.0
+                left -= 1
+
+    if vol_cap is not None:
+        vol = ret.rolling(int(vol_window)).std() * np.sqrt(252)
+        gate = (vol <= float(vol_cap)).astype(float)
+        out = out * gate.fillna(0.0)
+
+    if price_dd_limit is not None and price_dd_cool_days > 0:
+        peak = float(close.iloc[0]) if len(close) else 0.0
+        left = 0
+        filtered = out.copy()
+        for i in range(len(close)):
+            px = float(close.iloc[i])
+            peak = max(peak, px)
+            if px / peak - 1.0 <= -abs(float(price_dd_limit)):
+                left = int(price_dd_cool_days)
+                peak = px  # reset so the breaker can re-arm later
+            if left > 0:
+                filtered.iloc[i] = 0.0
+                left -= 1
+        out = filtered
+
+    return out
 
 
 def apply_risk_overlay(
@@ -22,6 +73,11 @@ def apply_risk_overlay(
     vol_window: int = 20,
     max_leverage: float = 2.0,
     cost_bp: float = 0.5,
+    crash_shock: float | None = None,
+    crash_cool_days: int = 0,
+    vol_cap: float | None = None,
+    price_dd_limit: float | None = None,
+    price_dd_cool_days: int = 0,
 ) -> dict:
     """
     Parameters
@@ -29,11 +85,25 @@ def apply_risk_overlay(
     signal : series of {1=want long, 0/-1=flat} indexed like close
     sma_window : if set, require close > SMA to allow risk-on
     target_vol : if set, scale exposure to this annualized vol (else 1.0 when on)
+    crash_shock / crash_cool_days : flatten for N days after a daily return ≤ shock
+    vol_cap : flatten when realized vol exceeds this annualized level
+    price_dd_limit / price_dd_cool_days : flatten after a peak-to-trough move
     cost_bp : one-way bp of traded exposure change
     """
     close = close.astype(float)
     ret = close.pct_change()
-    want = (signal.reindex(close.index).fillna(0).astype(float) > 0).astype(float)
+
+    filtered = apply_signal_filters(
+        close,
+        signal,
+        crash_shock=crash_shock,
+        crash_cool_days=crash_cool_days,
+        vol_cap=vol_cap,
+        vol_window=vol_window,
+        price_dd_limit=price_dd_limit,
+        price_dd_cool_days=price_dd_cool_days,
+    )
+    want = (filtered > 0).astype(float)
 
     if sma_window:
         sma = close.rolling(int(sma_window)).mean()

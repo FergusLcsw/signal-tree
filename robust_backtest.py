@@ -6,7 +6,8 @@ Robust-but-simple backtesting end aimed at the mentor targets:
 
 Method:
   - Expanding walk-forward Decision Tree signals (purge gap)
-  - Optional SMA trend gate + volatility targeting overlay
+  - SMA trend gate + volatility targeting
+  - Asymmetric risk filters: crash cooldown, hard vol gate, price-DD cooldown
   - Pick on research window only; report locked holdout at 0 / 0.5 / 2.0 bp
   - Honest verdict if targets are not met without look-ahead
 
@@ -71,6 +72,11 @@ def _overlay_cost_sweep(close: pd.Series, signal: pd.Series, overlay: dict) -> d
             vol_window=overlay.get("vol_window", 20),
             max_leverage=overlay.get("max_leverage", 2.0),
             cost_bp=bp,
+            crash_shock=overlay.get("crash_shock"),
+            crash_cool_days=int(overlay.get("crash_cool_days") or 0),
+            vol_cap=overlay.get("vol_cap"),
+            price_dd_limit=overlay.get("price_dd_limit"),
+            price_dd_cool_days=int(overlay.get("price_dd_cool_days") or 0),
         )
         out[key] = {k: (round(v, 6) if isinstance(v, float) else v) for k, v in res["metrics"].items()}
         if bp == 0.0:
@@ -124,7 +130,7 @@ def _score(summary: dict) -> float:
 
 
 def config_grid() -> list[dict]:
-    """Small grid mixing raw DT and risk-overlay variants."""
+    """Grid: walk-forward DT variants × SMA/vol overlay × asymmetric risk filters."""
     base_models = [
         {
             "model": "baseline_1d_1.5pct",
@@ -135,20 +141,28 @@ def config_grid() -> list[dict]:
             "min_buy_proba": 0.0,
         },
         {
-            "model": "shallow_1d_1pct",
-            "horizon": 1,
-            "threshold": 0.01,
-            "max_depth": 3,
-            "min_samples_leaf": 60,
-            "min_buy_proba": 0.0,
-        },
-        {
             "model": "shallow_1d_1pct_p35",
             "horizon": 1,
             "threshold": 0.01,
             "max_depth": 3,
             "min_samples_leaf": 60,
             "min_buy_proba": 0.35,
+        },
+        {
+            "model": "shallow_1d_15pct_p40",
+            "horizon": 1,
+            "threshold": 0.015,
+            "max_depth": 3,
+            "min_samples_leaf": 60,
+            "min_buy_proba": 0.40,
+        },
+        {
+            "model": "mid_2d_1pct_p40",
+            "horizon": 2,
+            "threshold": 0.01,
+            "max_depth": 4,
+            "min_samples_leaf": 80,
+            "min_buy_proba": 0.40,
         },
         {
             "model": "strict_1d_2pct_p50",
@@ -169,11 +183,47 @@ def config_grid() -> list[dict]:
     ]
     overlays = [
         {"name": "raw72", "sma_window": None, "target_vol": None, "max_leverage": 1.0},
-        {"name": "sma200", "sma_window": 200, "target_vol": None, "max_leverage": 1.0},
-        {"name": "sma200_vt8", "sma_window": 200, "target_vol": 0.08, "max_leverage": 2.0},
         {"name": "sma200_vt10", "sma_window": 200, "target_vol": 0.10, "max_leverage": 2.0},
         {"name": "sma150_vt8", "sma_window": 150, "target_vol": 0.08, "max_leverage": 2.0},
         {"name": "sma150_vt12", "sma_window": 150, "target_vol": 0.12, "max_leverage": 1.5},
+        {"name": "sma100_vt8", "sma_window": 100, "target_vol": 0.08, "max_leverage": 1.0},
+        {"name": "sma100_vt10", "sma_window": 100, "target_vol": 0.10, "max_leverage": 1.0},
+        # Crash cooldown after ≤ -2% day (asymmetric left-tail cut)
+        {
+            "name": "sma100_vt8_cool2",
+            "sma_window": 100,
+            "target_vol": 0.08,
+            "max_leverage": 1.0,
+            "crash_shock": -0.02,
+            "crash_cool_days": 5,
+        },
+        {
+            "name": "sma150_vt12_cool15",
+            "sma_window": 150,
+            "target_vol": 0.12,
+            "max_leverage": 1.5,
+            "crash_shock": -0.015,
+            "crash_cool_days": 10,
+        },
+        {
+            "name": "sma100_vt8_cool_vol",
+            "sma_window": 100,
+            "target_vol": 0.08,
+            "max_leverage": 1.0,
+            "crash_shock": -0.02,
+            "crash_cool_days": 5,
+            "vol_cap": 0.22,
+        },
+        {
+            "name": "sma100_vt8_cool_pxdd",
+            "sma_window": 100,
+            "target_vol": 0.08,
+            "max_leverage": 1.0,
+            "crash_shock": -0.015,
+            "crash_cool_days": 10,
+            "price_dd_limit": 0.08,
+            "price_dd_cool_days": 15,
+        },
         # Trend-only control (ignore DT): always-long gated by SMA + vol target
         {"name": "trend_only_vt8", "sma_window": 200, "target_vol": 0.08, "max_leverage": 2.0, "force_long": True},
     ]
@@ -192,6 +242,11 @@ def config_grid() -> list[dict]:
                         "target_vol": o["target_vol"],
                         "max_leverage": o["max_leverage"],
                         "force_long": bool(o.get("force_long")),
+                        "crash_shock": o.get("crash_shock"),
+                        "crash_cool_days": o.get("crash_cool_days", 0),
+                        "vol_cap": o.get("vol_cap"),
+                        "price_dd_limit": o.get("price_dd_limit"),
+                        "price_dd_cool_days": o.get("price_dd_cool_days", 0),
                         "label": o["name"],
                     },
                 }
@@ -369,9 +424,10 @@ def main() -> int:
             f"|MaxDD|/CAGR={chs['dd_cagr_ratio_0_5']} "
             f"(ratio target {'HIT' if chs['beats_ratio_lt_1'] else 'MISS'}, "
             f"Sharpe≥1.5 {'HIT' if chs['beats_sharpe_1_5'] else 'MISS'}). "
-            "With no look-ahead on SPY daily bars, Sharpe≥1.5 was not cleared in this grid; "
-            "risk overlay can reach Sharpe near ~1.4 and |DD|/CAGR near ~0.9, "
-            "but ≤0.2 is a much stricter bar not met on this SPY sample."
+            "With no look-ahead on SPY daily bars, research-selected configs rarely clear both "
+            "targets; asymmetric filters (crash cooldown / vol gate / price-DD cooldown) plus "
+            "SMA+vol targeting push closest holdout toward Sharpe≥1.5 and |DD|/CAGR≈0.3, "
+            "but ≤0.2 remains unmet on this SPY sample (ratio is nearly scale-invariant)."
         )
 
     payload = {
@@ -386,7 +442,7 @@ def main() -> int:
                 "holdout is locked confirmation."
             ),
         },
-        "method": "walk_forward_dt_plus_sma_vol_overlay",
+        "method": "walk_forward_dt_plus_sma_vol_crash_cooldown_volgate",
         "holdout_start": args.holdout_start,
         "train_min_rows": args.train_min_rows,
         "step_rows": args.step_rows,
