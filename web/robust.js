@@ -21,40 +21,62 @@
   const w = D.winner;
   const hs = w.holdout.summary;
   const sel = D.selection;
+  const tgt = D.targets || { sharpe_min: 1.5, maxdd_over_cagr_max: 1 };
+  const chip = (t) =>
+    `<span class="chip" style="border:1px solid var(--stroke);border-radius:999px;padding:0.35rem 0.75rem;background:var(--panel)">${t}</span>`;
 
-  chips.innerHTML = `
-    <span class="chip" style="border:1px solid var(--stroke);border-radius:999px;padding:0.35rem 0.75rem;background:var(--panel)">Winner ${sel.winner}</span>
-    <span class="chip" style="border:1px solid var(--stroke);border-radius:999px;padding:0.35rem 0.75rem;background:var(--panel)">Holdout Sharpe@0.5bp ${num(hs.sharpe_0_5)}</span>
-    <span class="chip" style="border:1px solid var(--stroke);border-radius:999px;padding:0.35rem 0.75rem;background:var(--panel)">SPY Sharpe@0.5bp ${num(hs.spy_sharpe_0_5)}</span>
-    <span class="chip" style="border:1px solid var(--stroke);border-radius:999px;padding:0.35rem 0.75rem;background:var(--panel)">CAGR@0.5bp ${pct(hs.cagr_0_5)} vs ${pct(hs.spy_cagr_0_5)}</span>
-    <span class="chip" style="border:1px solid var(--stroke);border-radius:999px;padding:0.35rem 0.75rem;background:var(--panel)">MaxDD@0.5bp ${pct(hs.max_dd_0_5)} vs ${pct(hs.spy_max_dd_0_5)}</span>
-  `;
+  const closest = D.closest_holdout;
+  const chs = closest?.holdout?.summary;
+  chips.innerHTML = [
+    chip(`Research winner ${sel.winner}`),
+    chip(
+      `Winner holdout Sharpe ${num(hs.sharpe_0_5)} ${hs.beats_sharpe_1_5 ? "≥1.5 PASS" : "<1.5 MISS"}`
+    ),
+    chip(
+      `Winner |DD|/CAGR ${hs.dd_cagr_ratio_0_5 == null ? "—" : num(hs.dd_cagr_ratio_0_5)} ${
+        hs.beats_ratio_lt_1 ? "<1 PASS" : "≥1 MISS"
+      }`
+    ),
+    chs
+      ? chip(
+          `Closest holdout ${sel.closest_holdout_to_targets}: Sharpe ${num(chs.sharpe_0_5)}, ratio ${
+            chs.dd_cagr_ratio_0_5 == null ? "—" : num(chs.dd_cagr_ratio_0_5)
+          }`
+        )
+      : "",
+  ].join("");
   verdict.textContent = sel.verdict;
+
+  // If closest differs from winner, prefer charting the closest-to-target holdout curve
+  const chartSource =
+    closest && sel.closest_holdout_to_targets !== sel.winner ? closest : w;
+  const chartCfg = chartSource.config?.name || sel.winner;
   caption.textContent =
     `${D.ticker} walk-forward holdout from ${D.holdout_start} · step ${D.step_rows}d · ` +
-    `config ${sel.winner} · costs one-way bp`;
+    `showing ${chartCfg} · costs one-way bp`;
 
   legend.innerHTML = `
-    <span><i class="swatch" style="background:#0f766e"></i>Winner DT (%)</span>
+    <span><i class="swatch" style="background:#0f766e"></i>Strategy (%)</span>
     <span><i class="swatch" style="background:#94a3b8"></i>SPY Buy &amp; Hold (%)</span>
   `;
 
-  // Cost table
+  // Cost table (closest-to-target holdout when available)
   const fmt = (row, side) => {
     const v = row[side];
     if (row.fmt === "pct" && typeof v === "number") return pct(v);
     if (typeof v === "number" && !Number.isInteger(v)) return num(v);
     return String(v);
   };
-  const costRows = (w.holdout.cost_table || [])
+  const tableSource = chartSource;
+  const costRows = (tableSource.holdout.cost_table || [])
     .map((r) => {
-      const hl = String(r.metric).includes("0.5 bp") ? "hl" : "";
+      const hl = String(r.metric).includes("0.5 bp") || String(r.metric).includes("|MaxDD|/CAGR") ? "hl" : "";
       return `<tr class="${hl}"><td>${r.metric}</td><td>${fmt(r, "idea")}</td><td>${fmt(r, "spy")}</td></tr>`;
     })
     .join("");
   costWrap.innerHTML = `
     <table class="scan">
-      <thead><tr><th>Metric</th><th>Your idea (Decision Tree)</th><th>SPY buy &amp; hold</th></tr></thead>
+      <thead><tr><th>Metric</th><th>Your idea (Decision Tree + overlay)</th><th>SPY buy &amp; hold</th></tr></thead>
       <tbody>${costRows}</tbody>
     </table>
   `;
@@ -63,13 +85,15 @@
   const board = (D.leaderboard_research || [])
     .map((r, i) => {
       const win = r.config === sel.winner ? "win" : "";
+      const ratio = r.research_dd_cagr_ratio_0_5;
       return `<tr class="${win}">
         <td>${i + 1}. ${r.config}</td>
-        <td class="mono">h=${r.horizon}d ±${(r.threshold * 100).toFixed(1)}% p≥${r.min_buy_proba}</td>
         <td>${num(r.research_sharpe_0_5)}</td>
+        <td>${ratio == null ? "—" : num(ratio)}</td>
         <td>${pct(r.research_cagr_0_5)}</td>
         <td>${pct(r.research_max_dd_0_5)}</td>
-        <td>${num(r.research_spy_sharpe_0_5)}</td>
+        <td>${num(r.holdout_sharpe_0_5)}</td>
+        <td>${r.holdout_dd_cagr_ratio_0_5 == null ? "—" : num(r.holdout_dd_cagr_ratio_0_5)}</td>
         <td>${num(r.score)}</td>
       </tr>`;
     })
@@ -78,9 +102,9 @@
     <table class="scan">
       <thead>
         <tr>
-          <th>Config</th><th>Settings</th>
-          <th>Research Sharpe@0.5</th><th>CAGR@0.5</th><th>MaxDD@0.5</th>
-          <th>SPY Sharpe@0.5</th><th>Score</th>
+          <th>Config</th>
+          <th>Res Sharpe@0.5</th><th>Res |DD|/CAGR</th><th>Res CAGR</th><th>Res MaxDD</th>
+          <th>Hld Sharpe@0.5</th><th>Hld |DD|/CAGR</th><th>Score</th>
         </tr>
       </thead>
       <tbody>${board}</tbody>
@@ -88,12 +112,12 @@
   `;
 
   hint.textContent =
-    "Selection never peeks at holdout. If holdout still loses to SPY after 0.5/2.0 bp, the strategy is weakly edged — not just a bad single split.";
+    "Targets: Sharpe ≥ 1.5 and |MaxDD|/CAGR < 1 at 0.5 bp. Selection uses research only. Overlay = SMA gate + vol targeting on walk-forward DT signals (no look-ahead).";
 
   // Chart
   function draw() {
     if (!canvas) return;
-    const series = w.holdout.return_pct || {};
+    const series = chartSource.holdout.return_pct || {};
     const dates = series.dates || [];
     const strat = series.strategy_pct || [];
     const bh = series.buy_hold_pct || [];

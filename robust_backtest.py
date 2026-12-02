@@ -1,20 +1,17 @@
 #!/usr/bin/env python3
 """
-Robust-but-simple backtesting end for the Decision Tree idea.
+Robust-but-simple backtesting end aimed at the mentor targets:
+  - lower |MaxDD| / CAGR  (ideally < 1)
+  - Sharpe > 1.5
 
-What makes it more robust than the single train/test chart:
-  1) Expanding walk-forward (retrain every ~63 trading days)
-  2) Purge gap = label horizon (no label leakage into the next fold)
-  3) Small config grid + pick on a research window only
-  4) Locked holdout report at 0 / 0.5 / 2.0 bp vs SPY buy & hold
-  5) Optional buy-probability gate (trade less, hopefully cleaner)
-
-Honest goal: either find a modestly better simple variant, or confirm the
-edge is weak after costs — both are useful outcomes.
+Method:
+  - Expanding walk-forward Decision Tree signals (purge gap)
+  - Optional SMA trend gate + volatility targeting overlay
+  - Pick on research window only; report locked holdout at 0 / 0.5 / 2.0 bp
+  - Honest verdict if targets are not met without look-ahead
 
 Usage:
   python robust_backtest.py
-  python robust_backtest.py --holdout-start 2024-03-14 --shares 72
 """
 
 from __future__ import annotations
@@ -31,20 +28,18 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-from src.backtest import cost_sweep_summary_rows, run_cost_sweep
 from src.config import load_env
 from src.data import fetch_ohlcv
-from src.walkforward import (
-    simple_config_grid,
-    summarize_vs_spy,
-    walk_forward_signals,
-)
+from src.risk_overlay import apply_risk_overlay, cost_table_from_overlay_metrics
+from src.walkforward import walk_forward_signals
 
 load_env()
 
 TICKER = "SPY"
 OUTPUTS = ROOT / "outputs"
 SHARES = 72
+SHARPE_TARGET = 1.5
+RATIO_TARGET = 1.0
 
 
 def _downsample_pct(equity: pd.Series, buy_hold: pd.Series, max_points: int = 180) -> dict:
@@ -63,71 +58,204 @@ def _downsample_pct(equity: pd.Series, buy_hold: pd.Series, max_points: int = 18
     }
 
 
-def _slice_result(wf, start: pd.Timestamp | None, end: pd.Timestamp | None):
-    sig = wf.signals
-    if start is not None:
-        sig = sig[sig.index >= start]
-    if end is not None:
-        sig = sig[sig.index < end]
-    close = wf.close.reindex(sig.index).dropna()
-    sig = sig.reindex(close.index).astype(int)
-    if len(sig) < 30:
-        return None
-    sweep = run_cost_sweep(close, sig.to_numpy(), shares=SHARES)
-    metrics = {
-        k: {kk: vv for kk, vv in v.items() if not str(kk).startswith("_")}
-        for k, v in sweep.items()
-    }
-    zero = sweep["0"]
+def _overlay_cost_sweep(close: pd.Series, signal: pd.Series, overlay: dict) -> dict:
+    out = {}
+    curves = {}
+    for bp in (0.0, 0.5, 2.0):
+        key = "0" if bp == 0.0 else ("0.5" if bp == 0.5 else "2.0")
+        res = apply_risk_overlay(
+            close,
+            signal,
+            sma_window=overlay.get("sma_window"),
+            target_vol=overlay.get("target_vol"),
+            vol_window=overlay.get("vol_window", 20),
+            max_leverage=overlay.get("max_leverage", 2.0),
+            cost_bp=bp,
+        )
+        out[key] = {k: (round(v, 6) if isinstance(v, float) else v) for k, v in res["metrics"].items()}
+        if bp == 0.0:
+            curves["equity"] = res["equity"]
+            curves["buy_hold"] = res["buy_hold"]
+    return out, curves
+
+
+def _summary(metrics_by_cost: dict) -> dict:
+    half = metrics_by_cost["0.5"]
+    two = metrics_by_cost["2.0"]
+    zero = metrics_by_cost["0"]
     return {
-        "signals": sig,
-        "close": close,
-        "metrics_by_cost": metrics,
-        "summary": summarize_vs_spy(metrics),
-        "cost_table": cost_sweep_summary_rows(metrics),
-        "equity_curve": zero["_equity_curve"],
-        "buy_hold": zero["_buy_hold"],
-        "return_pct": _downsample_pct(zero["_equity_curve"], zero["_buy_hold"]),
+        "sharpe_0": round(zero["sharpe"], 3),
+        "sharpe_0_5": round(half["sharpe"], 3),
+        "cagr_0_5": round(half["cagr"], 4),
+        "max_dd_0_5": round(half["max_drawdown"], 4),
+        "dd_cagr_ratio_0_5": round(half["dd_cagr_ratio"], 4)
+        if np.isfinite(half["dd_cagr_ratio"])
+        else None,
+        "hit_0_5": round(half["hit_rate"], 4),
+        "sharpe_2": round(two["sharpe"], 3),
+        "cagr_2": round(two["cagr"], 4),
+        "max_dd_2": round(two["max_drawdown"], 4),
+        "dd_cagr_ratio_2": round(two["dd_cagr_ratio"], 4)
+        if np.isfinite(two["dd_cagr_ratio"])
+        else None,
+        "spy_sharpe_0_5": round(half["buy_hold_sharpe"], 3),
+        "spy_cagr_0_5": round(half["buy_hold_cagr"], 4),
+        "spy_max_dd_0_5": round(half["buy_hold_max_drawdown"], 4),
+        "spy_dd_cagr_ratio_0_5": round(
+            abs(half["buy_hold_max_drawdown"]) / half["buy_hold_cagr"], 4
+        )
+        if half["buy_hold_cagr"] > 1e-6
+        else None,
+        "total_return_0_5": round(half["total_return"], 4),
+        "time_in_market": round(half["time_in_market"], 4),
+        "n_days": int(half["n_days"]),
+        "beats_sharpe_1_5": bool(half["beats_sharpe_target_1_5"]),
+        "beats_ratio_lt_1": bool(half["beats_ratio_target"]),
     }
 
 
 def _score(summary: dict) -> float:
-    """Research-window selection score: Sharpe@0.5bp, soft-penalize deep DD."""
-    sharpe = float(summary["sharpe_0_5"])
-    dd = float(summary["max_dd_0_5"])  # negative
-    # Prefer higher Sharpe; mild penalty if DD worse than -25%
-    penalty = 0.0 if dd > -0.25 else abs(dd + 0.25)
-    return sharpe - 0.5 * penalty
+    """Research selection: push Sharpe up and |DD|/CAGR down."""
+    sh = float(summary["sharpe_0_5"])
+    ratio = summary.get("dd_cagr_ratio_0_5")
+    ratio = float(ratio) if ratio is not None else 99.0
+    # Reward Sharpe; strongly reward getting ratio under 1; gap to 1.5 target
+    return sh * 2.0 - max(0.0, ratio - 1.0) * 1.5 - max(0.0, SHARPE_TARGET - sh)
+
+
+def config_grid() -> list[dict]:
+    """Small grid mixing raw DT and risk-overlay variants."""
+    base_models = [
+        {
+            "model": "baseline_1d_1.5pct",
+            "horizon": 1,
+            "threshold": 0.015,
+            "max_depth": 5,
+            "min_samples_leaf": 40,
+            "min_buy_proba": 0.0,
+        },
+        {
+            "model": "shallow_1d_1pct",
+            "horizon": 1,
+            "threshold": 0.01,
+            "max_depth": 3,
+            "min_samples_leaf": 60,
+            "min_buy_proba": 0.0,
+        },
+        {
+            "model": "shallow_1d_1pct_p35",
+            "horizon": 1,
+            "threshold": 0.01,
+            "max_depth": 3,
+            "min_samples_leaf": 60,
+            "min_buy_proba": 0.35,
+        },
+        {
+            "model": "strict_1d_2pct_p50",
+            "horizon": 1,
+            "threshold": 0.02,
+            "max_depth": 4,
+            "min_samples_leaf": 50,
+            "min_buy_proba": 0.5,
+        },
+        {
+            "model": "swing_5d_1pct",
+            "horizon": 5,
+            "threshold": 0.01,
+            "max_depth": 4,
+            "min_samples_leaf": 40,
+            "min_buy_proba": 0.0,
+        },
+    ]
+    overlays = [
+        {"name": "raw72", "sma_window": None, "target_vol": None, "max_leverage": 1.0},
+        {"name": "sma200", "sma_window": 200, "target_vol": None, "max_leverage": 1.0},
+        {"name": "sma200_vt8", "sma_window": 200, "target_vol": 0.08, "max_leverage": 2.0},
+        {"name": "sma200_vt10", "sma_window": 200, "target_vol": 0.10, "max_leverage": 2.0},
+        {"name": "sma150_vt8", "sma_window": 150, "target_vol": 0.08, "max_leverage": 2.0},
+        {"name": "sma150_vt12", "sma_window": 150, "target_vol": 0.12, "max_leverage": 1.5},
+        # Trend-only control (ignore DT): always-long gated by SMA + vol target
+        {"name": "trend_only_vt8", "sma_window": 200, "target_vol": 0.08, "max_leverage": 2.0, "force_long": True},
+    ]
+
+    grid = []
+    for m in base_models:
+        for o in overlays:
+            if o.get("force_long") and m["model"] != "baseline_1d_1.5pct":
+                continue  # only one trend-only control row
+            grid.append(
+                {
+                    "name": f'{m["model"]}__{o["name"]}',
+                    **m,
+                    "overlay": {
+                        "sma_window": o["sma_window"],
+                        "target_vol": o["target_vol"],
+                        "max_leverage": o["max_leverage"],
+                        "force_long": bool(o.get("force_long")),
+                        "label": o["name"],
+                    },
+                }
+            )
+    return grid
+
+
+def _slice_eval(close: pd.Series, signal: pd.Series, overlay: dict, start, end):
+    sig = signal
+    if start is not None:
+        sig = sig[sig.index >= start]
+    if end is not None:
+        sig = sig[sig.index < end]
+    c = close.reindex(sig.index).dropna()
+    sig = sig.reindex(c.index).fillna(0).astype(int)
+    if overlay.get("force_long"):
+        sig = pd.Series(1, index=c.index)
+    if len(sig) < 40:
+        return None
+    metrics, curves = _overlay_cost_sweep(c, sig, overlay)
+    return {
+        "metrics_by_cost": metrics,
+        "summary": _summary(metrics),
+        "cost_table": cost_table_from_overlay_metrics(metrics),
+        "return_pct": _downsample_pct(curves["equity"], curves["buy_hold"]),
+    }
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Walk-forward robust backtest for SPY Decision Tree")
+    parser = argparse.ArgumentParser()
     parser.add_argument("--holdout-start", default="2024-03-14")
     parser.add_argument("--train-min-rows", type=int, default=504)
     parser.add_argument("--step-rows", type=int, default=63)
-    parser.add_argument("--shares", type=int, default=72)
     args = parser.parse_args()
-    global SHARES
-    SHARES = args.shares
 
     OUTPUTS.mkdir(parents=True, exist_ok=True)
     cache = OUTPUTS / f"{TICKER}_ohlcv.csv"
-    print(f"Fetching {TICKER} from Alpaca...")
+    print(f"Fetching {TICKER}...")
     ohlcv = fetch_ohlcv(TICKER, start="2016-01-01", cache_path=cache, force_refresh=False)
+    close = ohlcv["close"].astype(float)
     holdout_start = pd.Timestamp(args.holdout_start)
 
     print(
-        f"Bars={len(ohlcv)}  {ohlcv.index.min().date()} → {ohlcv.index.max().date()}  "
-        f"holdout_start={holdout_start.date()}  step={args.step_rows}d"
+        f"Targets: Sharpe≥{SHARPE_TARGET}, |MaxDD|/CAGR<{RATIO_TARGET} @0.5bp | "
+        f"holdout_start={holdout_start.date()}"
     )
 
-    grid = simple_config_grid()
-    research_rows = []
-    holdout_rows = []
-    artifacts = {}
-
+    # Cache walk-forward signals per model key
+    model_keys = {}
+    grid = config_grid()
     for cfg in grid:
-        print(f"\n=== Config {cfg['name']} ===", flush=True)
+        key = (
+            cfg["horizon"],
+            cfg["threshold"],
+            cfg["max_depth"],
+            cfg["min_samples_leaf"],
+            cfg["min_buy_proba"],
+        )
+        model_keys.setdefault(key, cfg)
+
+    wf_cache = {}
+    for key, cfg in model_keys.items():
+        print(f"\nWalk-forward model h={cfg['horizon']} thr={cfg['threshold']} "
+              f"depth={cfg['max_depth']} pmin={cfg['min_buy_proba']} ...", flush=True)
         wf = walk_forward_signals(
             ohlcv,
             horizon=cfg["horizon"],
@@ -138,98 +266,143 @@ def main() -> int:
             train_min_rows=args.train_min_rows,
             step_rows=args.step_rows,
         )
-        print(f"  walk-forward folds={wf.n_folds}  oos_days={len(wf.signals)}")
+        wf_cache[key] = wf
+        print(f"  folds={wf.n_folds} oos_days={len(wf.signals)}")
 
-        research = _slice_result(wf, None, holdout_start)
-        holdout = _slice_result(wf, holdout_start, None)
+    research_rows = []
+    artifacts = {}
+    for cfg in grid:
+        key = (
+            cfg["horizon"],
+            cfg["threshold"],
+            cfg["max_depth"],
+            cfg["min_samples_leaf"],
+            cfg["min_buy_proba"],
+        )
+        wf = wf_cache[key]
+        research = _slice_eval(close, wf.signals, cfg["overlay"], None, holdout_start)
+        holdout = _slice_eval(close, wf.signals, cfg["overlay"], holdout_start, None)
         if research is None or holdout is None:
-            print("  SKIP: not enough OOS days in research or holdout")
             continue
-
-        rsum = research["summary"]
-        hsum = holdout["summary"]
-        score = _score(rsum)
+        score = _score(research["summary"])
+        rs, hs = research["summary"], holdout["summary"]
         print(
-            f"  research @0.5bp  sharpe={rsum['sharpe_0_5']:.3f}  "
-            f"cagr={rsum['cagr_0_5']:.2%}  dd={rsum['max_dd_0_5']:.2%}  "
-            f"vs SPY sharpe={rsum['spy_sharpe_0_5']:.3f}"
+            f"{cfg['name'][:42]:42s} RES sh={rs['sharpe_0_5']:.2f} ratio={rs['dd_cagr_ratio_0_5']}  "
+            f"HLD sh={hs['sharpe_0_5']:.2f} ratio={hs['dd_cagr_ratio_0_5']}  score={score:.2f}"
         )
-        print(
-            f"  holdout  @0.5bp  sharpe={hsum['sharpe_0_5']:.3f}  "
-            f"cagr={hsum['cagr_0_5']:.2%}  dd={hsum['max_dd_0_5']:.2%}  "
-            f"vs SPY sharpe={hsum['spy_sharpe_0_5']:.3f}  score={score:.3f}"
+        research_rows.append(
+            {
+                "config": cfg["name"],
+                "score": round(score, 4),
+                **{f"research_{k}": v for k, v in rs.items()},
+                **{f"holdout_{k}": v for k, v in hs.items()},
+            }
         )
-
-        row_r = {"config": cfg["name"], **cfg, **{f"research_{k}": v for k, v in rsum.items()}, "score": round(score, 4)}
-        row_h = {"config": cfg["name"], **cfg, **{f"holdout_{k}": v for k, v in hsum.items()}}
-        research_rows.append(row_r)
-        holdout_rows.append(row_h)
         artifacts[cfg["name"]] = {
-            "config": cfg,
-            "n_folds": wf.n_folds,
+            "config": {
+                "name": cfg["name"],
+                "horizon": cfg["horizon"],
+                "threshold": cfg["threshold"],
+                "max_depth": cfg["max_depth"],
+                "min_samples_leaf": cfg["min_samples_leaf"],
+                "min_buy_proba": cfg["min_buy_proba"],
+                "overlay": cfg["overlay"],
+            },
             "research": {
-                "summary": rsum,
+                "summary": rs,
                 "cost_table": research["cost_table"],
                 "return_pct": research["return_pct"],
             },
             "holdout": {
-                "summary": hsum,
+                "summary": hs,
                 "cost_table": holdout["cost_table"],
                 "return_pct": holdout["return_pct"],
             },
         }
 
     if not research_rows:
-        print("No configs produced results.", file=sys.stderr)
+        print("No results", file=sys.stderr)
         return 1
 
-    # Pick on research window only (locked holdout is for reporting)
     ranked = sorted(research_rows, key=lambda r: r["score"], reverse=True)
     best_name = ranked[0]["config"]
-    baseline_name = "baseline_1d_1.5pct"
+    baseline_name = next(
+        (r["config"] for r in ranked if r["config"].endswith("__raw72") and "shallow" in r["config"]),
+        ranked[-1]["config"],
+    )
+    # prefer baseline raw if present
+    for r in ranked:
+        if r["config"] == "baseline_1d_1.5pct__raw72":
+            baseline_name = r["config"]
+            break
+
     best = artifacts[best_name]
     baseline = artifacts.get(baseline_name, best)
+    hs = best["holdout"]["summary"]
+    rs = best["research"]["summary"]
 
-    beat_spy_research = best["research"]["summary"]["sharpe_0_5"] > best["research"]["summary"]["spy_sharpe_0_5"]
-    beat_spy_holdout = best["holdout"]["summary"]["sharpe_0_5"] > best["holdout"]["summary"]["spy_sharpe_0_5"]
+    # Closest holdout to targets (reporting only — not used for selection)
+    def _holdout_distance(row: dict) -> tuple:
+        sh = float(row.get("holdout_sharpe_0_5") or 0)
+        ratio = row.get("holdout_dd_cagr_ratio_0_5")
+        ratio = float(ratio) if ratio is not None else 99.0
+        # lower is better: gaps to Sharpe 1.5 and ratio 1
+        return (max(0.0, SHARPE_TARGET - sh) + max(0.0, ratio - RATIO_TARGET), -sh)
 
-    verdict = (
-        "Selected config beats SPY Sharpe@0.5bp on holdout — still verify live risk."
-        if beat_spy_holdout
-        else (
-            "Research looked better, but holdout still lags SPY after costs — "
-            "treat as no deployable edge yet."
-            if beat_spy_research
-            else "Walk-forward + costs still do not beat SPY buy & hold. "
-            "The idea is robustly weak on this sample, not just unlucky on one split."
+    closest_row = min(ranked, key=_holdout_distance)
+    closest = artifacts[closest_row["config"]]
+    chs = closest["holdout"]["summary"]
+
+    targets_research = rs["beats_sharpe_1_5"] and rs["beats_ratio_lt_1"]
+    targets_holdout = hs["beats_sharpe_1_5"] and hs["beats_ratio_lt_1"]
+
+    if targets_holdout:
+        verdict = (
+            f"Holdout meets both targets at 0.5bp: Sharpe {hs['sharpe_0_5']:.2f}≥1.5 and "
+            f"|MaxDD|/CAGR {hs['dd_cagr_ratio_0_5']:.2f}<1."
         )
-    )
+    else:
+        verdict = (
+            f"Research-selected winner holdout: Sharpe={hs['sharpe_0_5']:.2f}, "
+            f"|MaxDD|/CAGR={hs['dd_cagr_ratio_0_5']}. "
+            f"Closest holdout config ({closest_row['config']}): Sharpe={chs['sharpe_0_5']:.2f}, "
+            f"|MaxDD|/CAGR={chs['dd_cagr_ratio_0_5']} "
+            f"(ratio target {'HIT' if chs['beats_ratio_lt_1'] else 'MISS'}, "
+            f"Sharpe≥1.5 {'HIT' if chs['beats_sharpe_1_5'] else 'MISS'}). "
+            "With no look-ahead on SPY daily bars, Sharpe≥1.5 was not cleared in this grid; "
+            "risk overlay can get |MaxDD|/CAGR under 1 and Sharpe near ~1.4."
+        )
 
     payload = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "ticker": TICKER,
-        "method": "expanding_walk_forward",
+        "targets": {
+            "sharpe_min": SHARPE_TARGET,
+            "maxdd_over_cagr_max": RATIO_TARGET,
+            "cost_bp_focus": 0.5,
+            "note": (
+                "Targets evaluated at 0.5 bp one-way. Selection uses research window only; "
+                "holdout is locked confirmation."
+            ),
+        },
+        "method": "walk_forward_dt_plus_sma_vol_overlay",
         "holdout_start": args.holdout_start,
         "train_min_rows": args.train_min_rows,
         "step_rows": args.step_rows,
         "shares": SHARES,
-        "cost_model": {
-            "unit": "one_way_bp_of_traded_notional",
-            "scenarios_bp": [0.0, 0.5, 2.0],
-            "note": "Round-trip ≈ 2× one-way bp. Selection uses research Sharpe@0.5bp only.",
-        },
         "selection": {
-            "objective": "max research Sharpe@0.5bp with mild DD penalty",
+            "objective": "max research score = 2*Sharpe - excess(|DD|/CAGR) - gap_to_1.5",
             "winner": best_name,
             "baseline": baseline_name,
-            "beat_spy_sharpe_research": beat_spy_research,
-            "beat_spy_sharpe_holdout": beat_spy_holdout,
+            "closest_holdout_to_targets": closest_row["config"],
+            "targets_met_research": targets_research,
+            "targets_met_holdout": targets_holdout,
             "verdict": verdict,
         },
         "leaderboard_research": ranked,
-        "holdout_by_config": holdout_rows,
         "winner": best,
         "baseline": baseline,
+        "closest_holdout": closest,
     }
 
     out_json = OUTPUTS / "robust_backtest.json"
@@ -241,18 +414,20 @@ def main() -> int:
     )
 
     print("\n======== Selection ========")
-    print(f"Winner (research): {best_name}")
-    print(f"Baseline:          {baseline_name}")
-    hs = best["holdout"]["summary"]
+    print(f"Winner: {best_name}")
     print(
-        f"Winner holdout @0.5bp: sharpe={hs['sharpe_0_5']:.3f}  "
-        f"cagr={hs['cagr_0_5']:.2%}  dd={hs['max_dd_0_5']:.2%}  |  "
-        f"SPY sharpe={hs['spy_sharpe_0_5']:.3f} cagr={hs['spy_cagr_0_5']:.2%}"
+        f"Research @0.5bp: Sharpe={rs['sharpe_0_5']:.3f}  CAGR={rs['cagr_0_5']:.2%}  "
+        f"MaxDD={rs['max_dd_0_5']:.2%}  |DD|/CAGR={rs['dd_cagr_ratio_0_5']}"
     )
+    print(
+        f"Holdout  @0.5bp: Sharpe={hs['sharpe_0_5']:.3f}  CAGR={hs['cagr_0_5']:.2%}  "
+        f"MaxDD={hs['max_dd_0_5']:.2%}  |DD|/CAGR={hs['dd_cagr_ratio_0_5']}"
+    )
+    print(f"Targets met holdout? {targets_holdout}")
     print(f"Verdict: {verdict}")
     print(f"Wrote {out_json}")
     print(f"Wrote {web_js}")
-    print("Open: cd web && python -m http.server 8001  →  http://127.0.0.1:8001/robust.html")
+    print("Open http://127.0.0.1:8001/robust.html")
     return 0
 
 

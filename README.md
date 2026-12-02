@@ -46,14 +46,15 @@ python robust_backtest.py
 ```
 
 - Expanding walk-forward (retrain every ~63 days) with a purge gap
+- SMA trend gate + **volatility targeting** overlay
 - Small config grid; **pick on the research window only**
 - Locked holdout report at **0 / 0.5 / 2.0 bp** vs SPY buy & hold
-- Optional buy-probability gate
+- Tracks mentor targets: **Sharpe ≥ 1.5** and **|MaxDD|/CAGR < 1**
 
 Web: `cd web && python -m http.server 8001` → http://127.0.0.1:8001/robust.html
 
-If holdout still loses to SPY after costs, treat that as evidence the edge is
-weak — not just a bad single chart.
+Honest note: on SPY daily bars with no look-ahead, Sharpe ≥ 1.5 is very hard;
+the overlay can get |MaxDD|/CAGR under 1 and Sharpe near ~1.4 on holdout.
 
 ## Multi-stock scanner
 

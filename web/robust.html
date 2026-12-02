@@ -71,8 +71,8 @@
       <p class="eyebrow">Robust-but-simple backtest end</p>
       <h1>Walk-forward vs SPY</h1>
       <p class="lede" style="max-width: 44rem">
-        Expanding walk-forward, purge gap, small config grid chosen on a research window only,
-        then locked holdout at 0 / 0.5 / 2.0 bp — same cost table style as the MLDT slot summary.
+        Goal: Sharpe ≥ 1.5 and |MaxDD|/CAGR &lt; 1 at 0.5 bp. Expanding walk-forward Decision Tree
+        plus SMA / vol-target overlay; pick on research only, then locked holdout.
       </p>
       <div class="toolbar">
         <a class="btn primary" href="./robust.html">Refresh</a>
