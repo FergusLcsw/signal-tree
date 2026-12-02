@@ -83,18 +83,7 @@
         gap: 0.6rem;
         margin: 1rem 0 1.25rem;
       }
-      #ticker-toggles .chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.35rem;
-        cursor: pointer;
-        user-select: none;
-      }
-      #ticker-toggles input {
-        margin: 0;
-        accent-color: var(--accent);
-      }
-      #multi-equity {
+      #spy-equity {
         width: 100%;
         height: auto;
         display: block;
@@ -118,27 +107,24 @@
       <div class="chips" id="chips"></div>
       <p class="note" id="meta"></p>
 
-      <div id="spy-benchmark"></div>
-
       <section class="section" style="margin: 1.5rem 0">
         <div class="section-head">
-          <h2>多标的累计收益率（%）</h2>
+          <h2>SPY 累计收益率（%）</h2>
           <p>
-            每条线是该股票自己的决策树策略（持有期回测）。纵轴为累计收益率 %，起点
-            0%。可勾选标的；实线=策略，虚线=同标的买入持有。
+            只看 SPY：决策树策略 vs SPY 买入持有。纵轴为累计收益率 %，起点 0%。
           </p>
         </div>
-        <div id="ticker-toggles" class="chips"></div>
         <div class="chart-panel">
-          <canvas id="multi-equity" width="1000" height="420"></canvas>
+          <canvas id="spy-equity" width="1000" height="420"></canvas>
         </div>
+        <div class="legend" id="spy-legend" style="padding: 0.5rem 0 0"></div>
         <p class="note" id="equity-note"></p>
       </section>
 
       <section class="section" style="margin: 1.5rem 0">
         <div class="section-head">
-          <h2>策略 vs SPY：CAGR / Max DD / Sharpe</h2>
-          <p>每个决策树想法与 SPY 买入持有的关键指标对照。</p>
+          <h2>SPY 策略 vs SPY 买入持有</h2>
+          <p>Sharpe、CAGR、Max DD 对照（你的想法 vs SPY）。</p>
         </div>
         <div id="compare-wrap"></div>
       </section>
