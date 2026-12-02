@@ -60,7 +60,7 @@
     <span><i class="swatch" style="background:#94a3b8"></i>SPY Buy &amp; Hold (%)</span>
   `;
 
-  // MLDT-style research + holdout slot table (closest-to-target when available)
+  // Same holdout-only cost table as the Download PDF
   const fmt = (row, side) => {
     const v = row[side];
     if (row.fmt === "pct" && typeof v === "number") return pct(v);
@@ -68,66 +68,50 @@
     return String(v);
   };
   const tableSource = chartSource;
-  const slotRs = tableSource.research.summary;
-  const slotHs = tableSource.holdout.summary;
-  const rBy = Object.fromEntries((tableSource.research.cost_table || []).map((r) => [r.metric, r]));
-  const hBy = Object.fromEntries((tableSource.holdout.cost_table || []).map((r) => [r.metric, r]));
-  const f = (row, side) => (row ? fmt(row, side) : "—");
-  const slotRows = [
-    ["Sample (research)", `${slotRs.n_days} days`, `${slotRs.n_days} days`, false],
-    ["Mean one-way turnover", f(rBy["Mean one-way turnover"], "idea"), f(rBy["Mean one-way turnover"], "spy"), false],
-    ["Fee drag @0.5 bp (sum)", f(rBy["Fee drag @0.5 bp (sum)"], "idea"), f(rBy["Fee drag @0.5 bp (sum)"], "spy"), true],
-    ["Mean net return (after fees)", f(rBy["Mean net return (after fees)"], "idea"), f(rBy["Mean net return (after fees)"], "spy"), true],
-    [
-      "Mean gross return (0 bp)",
-      f(rBy["Mean gross return (0 bp)"] || rBy["Mean gross return"], "idea"),
-      f(rBy["Mean gross return (0 bp)"] || rBy["Mean gross return"], "spy"),
-      false,
-    ],
-    ["Sharpe, 0 bp", f(rBy["Sharpe, 0 bp"], "idea"), f(rBy["Sharpe, 0 bp"], "spy"), false],
-    ["Sharpe, 0.5 bp", f(rBy["Sharpe, 0.5 bp"], "idea"), f(rBy["Sharpe, 0.5 bp"], "spy"), true],
-    ["CAGR, 0.5 bp", f(rBy["CAGR, 0.5 bp"], "idea"), f(rBy["CAGR, 0.5 bp"], "spy"), true],
-    ["Max drawdown, 0.5 bp", f(rBy["Max drawdown, 0.5 bp"], "idea"), f(rBy["Max drawdown, 0.5 bp"], "spy"), true],
-    ["|MaxDD|/CAGR, 0.5 bp", f(rBy["|MaxDD|/CAGR, 0.5 bp"], "idea"), f(rBy["|MaxDD|/CAGR, 0.5 bp"], "spy"), true],
-    ["Hit rate, 0.5 bp", f(rBy["Hit rate, 0.5 bp"], "idea"), f(rBy["Hit rate, 0.5 bp"], "spy"), true],
-    ["Sharpe, 2.0 bp", f(rBy["Sharpe, 2.0 bp"], "idea"), f(rBy["Sharpe, 2.0 bp"], "spy"), false],
-    ["CAGR, 2.0 bp", f(rBy["CAGR, 2.0 bp"], "idea"), f(rBy["CAGR, 2.0 bp"], "spy"), false],
-    ["Max drawdown, 2.0 bp", f(rBy["Max drawdown, 2.0 bp"], "idea"), f(rBy["Max drawdown, 2.0 bp"], "spy"), false],
-    ["|MaxDD|/CAGR, 2.0 bp", f(rBy["|MaxDD|/CAGR, 2.0 bp"], "idea"), f(rBy["|MaxDD|/CAGR, 2.0 bp"], "spy"), false],
-    null,
-    [
-      "Holdout Sharpe, 0.5 / 2.0 bp",
-      `${num(slotHs.sharpe_0_5)} / ${num(slotHs.sharpe_2)}`,
-      `${num(slotHs.spy_sharpe_0_5)} / ${f(hBy["Sharpe, 2.0 bp"], "spy")}`,
-      true,
-    ],
-    [
-      "Holdout CAGR, 0.5 / 2.0 bp",
-      `${pct(slotHs.cagr_0_5)} / ${pct(slotHs.cagr_2)}`,
-      `${pct(slotHs.spy_cagr_0_5)} / ${f(hBy["CAGR, 2.0 bp"], "spy")}`,
-      true,
-    ],
-    ["Holdout |MaxDD|/CAGR, 0.5 bp", num(slotHs.dd_cagr_ratio_0_5), num(slotHs.spy_dd_cagr_ratio_0_5), true],
-    ["Holdout Max drawdown, 0.5 bp", pct(slotHs.max_dd_0_5), pct(slotHs.spy_max_dd_0_5), true],
-    [`Holdout sample (from ${D.holdout_start})`, `${slotHs.n_days} days`, `${slotHs.n_days} days`, false],
-  ];
-  const costRows = slotRows
+  const classicMetrics = new Set([
+    "Sample (days)",
+    "Mean gross return",
+    "Mean gross return (0 bp)",
+    "Sharpe, 0 bp",
+    "Sharpe, 0.5 bp",
+    "CAGR, 0.5 bp",
+    "Max drawdown, 0.5 bp",
+    "|MaxDD|/CAGR, 0.5 bp",
+    "Hit rate, 0.5 bp",
+    "Sharpe, 2.0 bp",
+    "CAGR, 2.0 bp",
+    "Max drawdown, 2.0 bp",
+    "|MaxDD|/CAGR, 2.0 bp",
+    "Targets @0.5bp (Sharpe≥1.5, |DD|/CAGR≤0.2)",
+  ]);
+  const holdoutRows = (tableSource.holdout.cost_table || [])
+    .filter((r) => classicMetrics.has(String(r.metric)))
     .map((r) => {
-      if (!r) return `<tr><td colspan="3" style="border-bottom:1px solid var(--stroke);height:0.6rem;padding:0"></td></tr>`;
-      const [m, a, b, hl] = r;
-      return `<tr class="${hl ? "hl" : ""}"><td>${m}</td><td>${a}</td><td>${b}</td></tr>`;
-    })
-    .join("");
+      const metric =
+        String(r.metric) === "Mean gross return (0 bp)" ? "Mean gross return" : r.metric;
+      const hl =
+        String(metric).includes("0.5 bp") || String(metric).includes("|MaxDD|/CAGR") ? "hl" : "";
+      return `<tr class="${hl}"><td>${metric}</td><td>${fmt(r, "idea")}</td><td>${fmt(r, "spy")}</td></tr>`;
+    });
+  // Ensure targets row exists even if older data omitted it
+  if (![...holdoutRows].some((html) => html.includes("Targets @0.5bp"))) {
+    const hs = tableSource.holdout.summary || {};
+    const idea = `${!!hs.beats_sharpe_1_5} / ${!!hs.beats_ratio_lt_1}`;
+    const spy = `${Number(hs.spy_sharpe_0_5) >= 1.5} / ${Number(hs.spy_dd_cagr_ratio_0_5) <= 0.2}`;
+    holdoutRows.push(
+      `<tr class="hl"><td>Targets @0.5bp (Sharpe≥1.5, |DD|/CAGR≤0.2)</td><td>${idea}</td><td>${spy}</td></tr>`
+    );
+  }
   costWrap.innerHTML = `
     <table class="scan">
-      <thead><tr><th>Metric</th><th>Your idea (DT + overlay)</th><th>SPY buy &amp; hold</th></tr></thead>
-      <tbody>${costRows}</tbody>
+      <thead><tr><th>Metric</th><th>Your idea (Decision Tree + overlay)</th><th>SPY buy &amp; hold</th></tr></thead>
+      <tbody>${holdoutRows.join("")}</tbody>
     </table>
   `;
 
   const sub = document.getElementById("slot-subtitle");
   if (sub) {
-    sub.textContent = `${tableSource.config?.name || chartCfg} · research before ${D.holdout_start}; holdout confirmation only`;
+    sub.textContent = `${D.ticker} · ${tableSource.config?.name || chartCfg} · holdout from ${D.holdout_start} · 0.5 bp rows highlighted`;
   }
 
   const methodBox = document.getElementById("method-box");
