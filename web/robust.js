@@ -68,13 +68,13 @@
     return String(v);
   };
   const tableSource = chartSource;
-  const rs = tableSource.research.summary;
-  const hs = tableSource.holdout.summary;
+  const slotRs = tableSource.research.summary;
+  const slotHs = tableSource.holdout.summary;
   const rBy = Object.fromEntries((tableSource.research.cost_table || []).map((r) => [r.metric, r]));
   const hBy = Object.fromEntries((tableSource.holdout.cost_table || []).map((r) => [r.metric, r]));
   const f = (row, side) => (row ? fmt(row, side) : "—");
   const slotRows = [
-    ["Sample (research)", `${rs.n_days} days`, `${rs.n_days} days`, false],
+    ["Sample (research)", `${slotRs.n_days} days`, `${slotRs.n_days} days`, false],
     ["Mean gross return", f(rBy["Mean gross return"], "idea"), f(rBy["Mean gross return"], "spy"), false],
     ["Sharpe, 0 bp", f(rBy["Sharpe, 0 bp"], "idea"), f(rBy["Sharpe, 0 bp"], "spy"), false],
     ["Sharpe, 0.5 bp", f(rBy["Sharpe, 0.5 bp"], "idea"), f(rBy["Sharpe, 0.5 bp"], "spy"), true],
@@ -89,19 +89,19 @@
     null,
     [
       "Holdout Sharpe, 0.5 / 2.0 bp",
-      `${num(hs.sharpe_0_5)} / ${num(hs.sharpe_2)}`,
-      `${num(hs.spy_sharpe_0_5)} / ${f(hBy["Sharpe, 2.0 bp"], "spy")}`,
+      `${num(slotHs.sharpe_0_5)} / ${num(slotHs.sharpe_2)}`,
+      `${num(slotHs.spy_sharpe_0_5)} / ${f(hBy["Sharpe, 2.0 bp"], "spy")}`,
       true,
     ],
     [
       "Holdout CAGR, 0.5 / 2.0 bp",
-      `${pct(hs.cagr_0_5)} / ${pct(hs.cagr_2)}`,
-      `${pct(hs.spy_cagr_0_5)} / ${f(hBy["CAGR, 2.0 bp"], "spy")}`,
+      `${pct(slotHs.cagr_0_5)} / ${pct(slotHs.cagr_2)}`,
+      `${pct(slotHs.spy_cagr_0_5)} / ${f(hBy["CAGR, 2.0 bp"], "spy")}`,
       true,
     ],
-    ["Holdout |MaxDD|/CAGR, 0.5 bp", num(hs.dd_cagr_ratio_0_5), num(hs.spy_dd_cagr_ratio_0_5), true],
-    ["Holdout Max drawdown, 0.5 bp", pct(hs.max_dd_0_5), pct(hs.spy_max_dd_0_5), true],
-    [`Holdout sample (from ${D.holdout_start})`, `${hs.n_days} days`, `${hs.n_days} days`, false],
+    ["Holdout |MaxDD|/CAGR, 0.5 bp", num(slotHs.dd_cagr_ratio_0_5), num(slotHs.spy_dd_cagr_ratio_0_5), true],
+    ["Holdout Max drawdown, 0.5 bp", pct(slotHs.max_dd_0_5), pct(slotHs.spy_max_dd_0_5), true],
+    [`Holdout sample (from ${D.holdout_start})`, `${slotHs.n_days} days`, `${slotHs.n_days} days`, false],
   ];
   const costRows = slotRows
     .map((r) => {
