@@ -21,7 +21,7 @@
   const w = D.winner;
   const hs = w.holdout.summary;
   const sel = D.selection;
-  const tgt = D.targets || { sharpe_min: 1.5, maxdd_over_cagr_max: 1 };
+  const tgt = D.targets || { sharpe_min: 1.5, maxdd_over_cagr_max: 0.2 };
   const chip = (t) =>
     `<span class="chip" style="border:1px solid var(--stroke);border-radius:999px;padding:0.35rem 0.75rem;background:var(--panel)">${t}</span>`;
 
@@ -34,7 +34,7 @@
     ),
     chip(
       `Winner |DD|/CAGR ${hs.dd_cagr_ratio_0_5 == null ? "—" : num(hs.dd_cagr_ratio_0_5)} ${
-        hs.beats_ratio_lt_1 ? "<1 PASS" : "≥1 MISS"
+        hs.beats_ratio_lt_1 ? "≤0.2 PASS" : ">0.2 MISS"
       }`
     ),
     chs
@@ -112,7 +112,7 @@
   `;
 
   hint.textContent =
-    "Targets: Sharpe ≥ 1.5 and |MaxDD|/CAGR < 1 at 0.5 bp. Selection uses research only. Overlay = SMA gate + vol targeting on walk-forward DT signals (no look-ahead).";
+    "Targets: Sharpe ≥ 1.5 and |MaxDD|/CAGR ≤ 0.2 at 0.5 bp. Selection uses research only. Overlay = SMA gate + vol targeting on walk-forward DT signals (no look-ahead).";
 
   // Chart
   function draw() {

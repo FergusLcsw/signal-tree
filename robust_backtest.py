@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Robust-but-simple backtesting end aimed at the mentor targets:
-  - lower |MaxDD| / CAGR  (ideally < 1)
+  - lower |MaxDD| / CAGR  (good enough ≤ 0.2)
   - Sharpe > 1.5
 
 Method:
@@ -39,7 +39,7 @@ TICKER = "SPY"
 OUTPUTS = ROOT / "outputs"
 SHARES = 72
 SHARPE_TARGET = 1.5
-RATIO_TARGET = 1.0
+RATIO_TARGET = 0.2  # mentor bar: |MaxDD| / CAGR <= 0.2
 
 
 def _downsample_pct(equity: pd.Series, buy_hold: pd.Series, max_points: int = 180) -> dict:
@@ -119,8 +119,8 @@ def _score(summary: dict) -> float:
     sh = float(summary["sharpe_0_5"])
     ratio = summary.get("dd_cagr_ratio_0_5")
     ratio = float(ratio) if ratio is not None else 99.0
-    # Reward Sharpe; strongly reward getting ratio under 1; gap to 1.5 target
-    return sh * 2.0 - max(0.0, ratio - 1.0) * 1.5 - max(0.0, SHARPE_TARGET - sh)
+    # Reward Sharpe; strongly reward getting ratio toward ≤0.2; gap to Sharpe 1.5
+    return sh * 2.0 - max(0.0, ratio - RATIO_TARGET) * 1.5 - max(0.0, SHARPE_TARGET - sh)
 
 
 def config_grid() -> list[dict]:
@@ -235,7 +235,7 @@ def main() -> int:
     holdout_start = pd.Timestamp(args.holdout_start)
 
     print(
-        f"Targets: Sharpe≥{SHARPE_TARGET}, |MaxDD|/CAGR<{RATIO_TARGET} @0.5bp | "
+        f"Targets: Sharpe≥{SHARPE_TARGET}, |MaxDD|/CAGR≤{RATIO_TARGET} @0.5bp | "
         f"holdout_start={holdout_start.date()}"
     )
 
@@ -346,8 +346,8 @@ def main() -> int:
         sh = float(row.get("holdout_sharpe_0_5") or 0)
         ratio = row.get("holdout_dd_cagr_ratio_0_5")
         ratio = float(ratio) if ratio is not None else 99.0
-        # lower is better: gaps to Sharpe 1.5 and ratio 1
-        return (max(0.0, SHARPE_TARGET - sh) + max(0.0, ratio - RATIO_TARGET), -sh)
+        # lower is better: gaps to Sharpe 1.5 and ratio 0.2
+        return (max(0.0, SHARPE_TARGET - sh) + max(0.0, ratio - RATIO_TARGET) * 2.0, -sh)
 
     closest_row = min(ranked, key=_holdout_distance)
     closest = artifacts[closest_row["config"]]
@@ -370,7 +370,8 @@ def main() -> int:
             f"(ratio target {'HIT' if chs['beats_ratio_lt_1'] else 'MISS'}, "
             f"Sharpe≥1.5 {'HIT' if chs['beats_sharpe_1_5'] else 'MISS'}). "
             "With no look-ahead on SPY daily bars, Sharpe≥1.5 was not cleared in this grid; "
-            "risk overlay can get |MaxDD|/CAGR under 1 and Sharpe near ~1.4."
+            "risk overlay can reach Sharpe near ~1.4 and |DD|/CAGR near ~0.9, "
+            "but ≤0.2 is a much stricter bar not met on this SPY sample."
         )
 
     payload = {

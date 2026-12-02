@@ -117,7 +117,8 @@ def _metrics_from_returns(port_ret: pd.Series, bh_ret: pd.Series) -> dict:
         "buy_hold_mean_return_bp": spy["mean_return_bp"],
         "dd_cagr_ratio": ratio,
         "beats_sharpe_target_1_5": idea["sharpe"] >= 1.5,
-        "beats_ratio_target": ratio < 1.0,
+        # Mentor bar: |MaxDD| / CAGR <= 0.2 is "good enough"
+        "beats_ratio_target": ratio <= 0.2,
     }
 
 
@@ -197,11 +198,11 @@ def cost_table_from_overlay_metrics(metrics_by_cost: dict) -> list[dict]:
             ),
         },
         {
-            "metric": "Targets @0.5bp (Sharpe≥1.5, ratio<1)",
+            "metric": "Targets @0.5bp (Sharpe≥1.5, |DD|/CAGR≤0.2)",
             "idea": f'{half["beats_sharpe_target_1_5"]} / {half["beats_ratio_target"]}',
             "spy": (
                 f'{half["buy_hold_sharpe"] >= 1.5} / '
-                f'{abs(half["buy_hold_max_drawdown"]) / half["buy_hold_cagr"] < 1 if half["buy_hold_cagr"] > 1e-6 else False}'
+                f'{abs(half["buy_hold_max_drawdown"]) / half["buy_hold_cagr"] <= 0.2 if half["buy_hold_cagr"] > 1e-6 else False}'
             ),
         },
     ]
