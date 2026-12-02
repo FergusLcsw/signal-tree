@@ -36,6 +36,29 @@ python train.py --horizon 1 --threshold 0.02
 | **Class imbalance** | `class_weight="balanced"` |
 | **Evaluation vs utility** | Accuracy / macro-F1 **and** a 72-share long/flat equity backtest |
 
+## Multi-stock scanner
+
+Scan many tickers with the same 买入 / 持有 / 卖出 rule. Each symbol gets its
+**own** Decision Tree trained on that symbol’s Alpaca history.
+
+Edit the list in `universe.txt`, then:
+
+```bash
+python scan.py
+# optional:
+python scan.py --buys-only
+python scan.py --limit 5
+```
+
+Results:
+- `outputs/scan_results.json`
+- web page: `cd web && python -m http.server 8001` → http://127.0.0.1:8001/scan.html
+
+To place a paper order for one buy-signal ticker:
+```bash
+python paper_trade.py --ticker QQQ
+```
+
 ## Quick start
 
 ```bash

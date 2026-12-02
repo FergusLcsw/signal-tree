@@ -7,4 +7,6 @@ venv/
 *.egg-info/
 .ipynb_checkpoints/
 outputs/paper_verification.json
+outputs/scanner_cache/
+outputs/scanner_models/
 

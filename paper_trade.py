@@ -251,9 +251,17 @@ def main() -> int:
     )
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument(
-        "--model", type=Path, default=ROOT / "outputs" / "decision_tree_model.joblib"
+        "--model",
+        type=Path,
+        default=None,
+        help="Model path (default: scanner model for ticker, else SPY decision_tree_model.joblib)",
     )
     args = parser.parse_args()
+
+    if args.model is None:
+        scanner_model = ROOT / "outputs" / "scanner_models" / f"{args.ticker.upper()}.joblib"
+        spy_model = ROOT / "outputs" / "decision_tree_model.joblib"
+        args.model = scanner_model if scanner_model.exists() else spy_model
 
     from src.config import require_alpaca_creds
 

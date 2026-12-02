@@ -1,0 +1,22 @@
+# One ticker per line. Lines starting with # are ignored.
+# Liquid US ETFs / large caps for the multi-stock scanner.
+SPY
+QQQ
+IWM
+DIA
+XLK
+XLF
+XLE
+XLV
+XLI
+XLY
+AAPL
+MSFT
+NVDA
+AMZN
+GOOGL
+META
+TSLA
+JPM
+V
+UNH

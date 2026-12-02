@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Signal Tree — Multi-stock scanner</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Manrope:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <style>
+      .scan-wrap {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 1.5rem clamp(1rem, 4vw, 2.5rem) 3rem;
+      }
+      .scan-wrap h1 {
+        font-family: var(--display);
+        font-size: clamp(2rem, 4vw, 2.8rem);
+        margin: 0.2rem 0 0.5rem;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin: 1rem 0 1.25rem;
+      }
+      .chip {
+        border: 1px solid var(--stroke);
+        background: var(--panel);
+        border-radius: 999px;
+        padding: 0.35rem 0.75rem;
+        font-size: 0.85rem;
+      }
+      .chip.buy {
+        color: var(--good);
+      }
+      .chip.sell {
+        color: var(--warn);
+      }
+      table.scan {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.92rem;
+        background: var(--panel);
+        border: 1px solid var(--stroke);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      table.scan th,
+      table.scan td {
+        text-align: left;
+        padding: 0.65rem 0.7rem;
+        border-bottom: 1px solid var(--stroke);
+        vertical-align: top;
+      }
+      table.scan th {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+      }
+      tr.buy td:nth-child(2) {
+        color: var(--good);
+        font-weight: 700;
+      }
+      tr.sell td:nth-child(2) {
+        color: var(--warn);
+        font-weight: 700;
+      }
+      .mono {
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 0.8rem;
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        margin: 1rem 0 1.25rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="atmosphere" aria-hidden="true"></div>
+    <div class="scan-wrap">
+      <p class="eyebrow">Alpaca multi-stock scanner</p>
+      <h1>多标的扫描</h1>
+      <p class="lede" style="max-width: 42rem">
+        对股票池中每一只标的，用它自己的 Alpaca 日线训练决策树，并对最新交易日给出
+        买入 / 持有 / 卖出。买入表示建议做多固定股数；持有或卖出表示空仓（不做空）。
+      </p>
+      <div class="toolbar">
+        <a class="btn primary" href="./scan.html">刷新本页</a>
+        <a class="btn ghost" href="./index.html">SPY 回测页</a>
+        <a class="btn ghost" href="./paper.html">纸上账户</a>
+      </div>
+      <div class="chips" id="chips"></div>
+      <p class="note" id="meta"></p>
+      <div id="table-wrap"></div>
+      <p class="note" id="hint" style="margin-top: 1rem"></p>
+    </div>
+    <script src="./scan_data.js"></script>
+    <script src="./scan.js"></script>
+  </body>
+</html>
