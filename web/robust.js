@@ -75,7 +75,15 @@
   const f = (row, side) => (row ? fmt(row, side) : "—");
   const slotRows = [
     ["Sample (research)", `${slotRs.n_days} days`, `${slotRs.n_days} days`, false],
-    ["Mean gross return", f(rBy["Mean gross return"], "idea"), f(rBy["Mean gross return"], "spy"), false],
+    ["Mean one-way turnover", f(rBy["Mean one-way turnover"], "idea"), f(rBy["Mean one-way turnover"], "spy"), false],
+    ["Fee drag @0.5 bp (sum)", f(rBy["Fee drag @0.5 bp (sum)"], "idea"), f(rBy["Fee drag @0.5 bp (sum)"], "spy"), true],
+    ["Mean net return (after fees)", f(rBy["Mean net return (after fees)"], "idea"), f(rBy["Mean net return (after fees)"], "spy"), true],
+    [
+      "Mean gross return (0 bp)",
+      f(rBy["Mean gross return (0 bp)"] || rBy["Mean gross return"], "idea"),
+      f(rBy["Mean gross return (0 bp)"] || rBy["Mean gross return"], "spy"),
+      false,
+    ],
     ["Sharpe, 0 bp", f(rBy["Sharpe, 0 bp"], "idea"), f(rBy["Sharpe, 0 bp"], "spy"), false],
     ["Sharpe, 0.5 bp", f(rBy["Sharpe, 0.5 bp"], "idea"), f(rBy["Sharpe, 0.5 bp"], "spy"), true],
     ["CAGR, 0.5 bp", f(rBy["CAGR, 0.5 bp"], "idea"), f(rBy["CAGR, 0.5 bp"], "spy"), true],

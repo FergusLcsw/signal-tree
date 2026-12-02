@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-02T05:48:17.378912+00:00",
+  "generated_at_utc": "2026-12-02T06:11:58.902790+00:00",
   "ticker": "SPY",
   "targets": {
     "sharpe_min": 1.5,
@@ -2635,7 +2635,23 @@
           "spy": 1539
         },
         {
-          "metric": "Mean gross return",
+          "metric": "Mean one-way turnover",
+          "idea": 0.088,
+          "spy": "1 entry"
+        },
+        {
+          "metric": "Fee drag @0.5 bp (sum)",
+          "idea": "67.8 bp",
+          "spy": "entry only"
+        },
+        {
+          "metric": "Mean net return (after fees)",
+          "idea": "1.80 bp",
+          "spy": "5.34 bp",
+          "highlight": true
+        },
+        {
+          "metric": "Mean gross return (0 bp)",
           "idea": "1.84 bp",
           "spy": "5.34 bp"
         },
@@ -3319,7 +3335,23 @@
           "spy": 682
         },
         {
-          "metric": "Mean gross return",
+          "metric": "Mean one-way turnover",
+          "idea": 0.076,
+          "spy": "1 entry"
+        },
+        {
+          "metric": "Fee drag @0.5 bp (sum)",
+          "idea": "26.0 bp",
+          "spy": "entry only"
+        },
+        {
+          "metric": "Mean net return (after fees)",
+          "idea": "1.00 bp",
+          "spy": "6.30 bp",
+          "highlight": true
+        },
+        {
+          "metric": "Mean gross return (0 bp)",
           "idea": "1.04 bp",
           "spy": "6.30 bp"
         },
@@ -4130,7 +4162,23 @@
           "spy": 1539
         },
         {
-          "metric": "Mean gross return",
+          "metric": "Mean one-way turnover",
+          "idea": 0.233,
+          "spy": "1 entry"
+        },
+        {
+          "metric": "Fee drag @0.5 bp (sum)",
+          "idea": "179.5 bp",
+          "spy": "entry only"
+        },
+        {
+          "metric": "Mean net return (after fees)",
+          "idea": "1.08 bp",
+          "spy": "5.34 bp",
+          "highlight": true
+        },
+        {
+          "metric": "Mean gross return (0 bp)",
           "idea": "1.20 bp",
           "spy": "5.34 bp"
         },
@@ -4814,7 +4862,23 @@
           "spy": 682
         },
         {
-          "metric": "Mean gross return",
+          "metric": "Mean one-way turnover",
+          "idea": 0.189,
+          "spy": "1 entry"
+        },
+        {
+          "metric": "Fee drag @0.5 bp (sum)",
+          "idea": "64.5 bp",
+          "spy": "entry only"
+        },
+        {
+          "metric": "Mean net return (after fees)",
+          "idea": "3.66 bp",
+          "spy": "6.30 bp",
+          "highlight": true
+        },
+        {
+          "metric": "Mean gross return (0 bp)",
           "idea": "3.75 bp",
           "spy": "6.30 bp"
         },
@@ -5625,7 +5689,23 @@
           "spy": 1539
         },
         {
-          "metric": "Mean gross return",
+          "metric": "Mean one-way turnover",
+          "idea": 0.05,
+          "spy": "1 entry"
+        },
+        {
+          "metric": "Fee drag @0.5 bp (sum)",
+          "idea": "38.3 bp",
+          "spy": "entry only"
+        },
+        {
+          "metric": "Mean net return (after fees)",
+          "idea": "0.26 bp",
+          "spy": "5.34 bp",
+          "highlight": true
+        },
+        {
+          "metric": "Mean gross return (0 bp)",
           "idea": "0.29 bp",
           "spy": "5.34 bp"
         },
@@ -6309,7 +6389,23 @@
           "spy": 682
         },
         {
-          "metric": "Mean gross return",
+          "metric": "Mean one-way turnover",
+          "idea": 0.06,
+          "spy": "1 entry"
+        },
+        {
+          "metric": "Fee drag @0.5 bp (sum)",
+          "idea": "20.3 bp",
+          "spy": "entry only"
+        },
+        {
+          "metric": "Mean net return (after fees)",
+          "idea": "2.00 bp",
+          "spy": "6.30 bp",
+          "highlight": true
+        },
+        {
+          "metric": "Mean gross return (0 bp)",
           "idea": "2.03 bp",
           "spy": "6.30 bp"
         },
@@ -7071,5 +7167,5 @@
     }
   },
   "holdout_cost_pdf": "SPY_slot_summary.pdf",
-  "method_description": "Notes\n1. Data is Alpaca SPY daily OHLCV (not the MLDT 5-minute cross-section panel). Features are causal price/volume transforms; labels use the next-day close move.\n2. No look-ahead: the Decision Tree signal is fixed at close t and earns the return from t → t+1 (shift-1). Expanding walk-forward with a purge gap. Labels: ±1.5% over 1d; max_depth=3, min_samples_leaf=60; long only if buy proba ≥ 0.4.\n3. Risk overlay on the long/flat signal: SMA100 trend gate (long only if close > SMA); vol targeting to 8% ann. vol (max lev 1.0).\n4. Costs are one-way bp of traded exposure (0 / 0.5 / 2.0). Sharpe uses √252. Yellow marks the 0.5 bp convention (same cost style as the MLDT slot summary).\n5. Read research (before 2024-03-14) first. 2024-03-14 onward is holdout confirmation only and was not used to choose the tree, overlay, or costs. Targets @0.5bp: Sharpe ≥ 1.5 and |MaxDD|/CAGR ≤ 0.2.\n\nWhy this design\nThis book is a daily long/flat Decision Tree on a single name (SPY), not an intraday cross-section snapshot book. Research freezes the label rule, tree depth, probability gate, and risk overlay on the pre-holdout window, then locks holdout as confirmation — the same research→holdout discipline as the MLDT hours_911 slot summary, adapted to daily bars.\nThe right-hand column is SPY buy & hold on the same dates and cost convention, so the table answers: does the walk-forward tree + overlay improve risk-adjusted metrics versus just holding SPY? Absolute CAGR is usually lower; Sharpe and |MaxDD|/CAGR are the mentor targets.\nShown config: shallow_1d_15pct_p40__sma100_vt8 · Decision Tree h=1d ±1.5% · depth=3 · p≥0.4 · SMA100 · vol-target 8%."
+  "method_description": "Notes\n1. Data is Alpaca SPY daily OHLCV (not the MLDT 5-minute cross-section panel). Features are causal price/volume transforms; labels use the next-day close move.\n2. No look-ahead: the Decision Tree signal is fixed at close t and earns the return from t → t+1 (shift-1). Expanding walk-forward with a purge gap. Labels: ±1.5% over 1d; max_depth=3, min_samples_leaf=60; long only if buy proba ≥ 0.4.\n3. Risk overlay on the long/flat signal: SMA100 trend gate (long only if close > SMA); vol targeting to 8% ann. vol (max lev 1.0).\n4. Costs and fees are always applied before ranking. Alpaca stock commission is modeled as $0; 0 / 0.5 / 2.0 bp one-way on traded notional proxies spread, slippage, and misc fees. A full round-trip (enter then exit) therefore pays about 2× the one-way bp. Sharpe uses √252. Yellow marks the 0.5 bp after-fee convention (same cost style as the MLDT slot summary).\n5. Read research (before 2024-03-14) first. 2024-03-14 onward is holdout confirmation only and was not used to choose the tree, overlay, or costs. Targets @0.5bp after fees: Sharpe ≥ 1.5 and |MaxDD|/CAGR ≤ 0.2.\n\nWhy this design\nThis book is a daily long/flat Decision Tree on a single name (SPY), not an intraday cross-section snapshot book. Research freezes the label rule, tree depth, probability gate, and risk overlay on the pre-holdout window, then locks holdout as confirmation — the same research→holdout discipline as the MLDT hours_911 slot summary, adapted to daily bars.\nThe right-hand column is SPY buy & hold on the same dates and cost convention, so the table answers: does the walk-forward tree + overlay improve risk-adjusted metrics versus just holding SPY? Absolute CAGR is usually lower; Sharpe and |MaxDD|/CAGR are the mentor targets.\nShown config: shallow_1d_15pct_p40__sma100_vt8 · Decision Tree h=1d ±1.5% · depth=3 · p≥0.4 · SMA100 · vol-target 8%."
 }

@@ -120,22 +120,32 @@ def apply_risk_overlay(
     # Decide at close t, earn next day's return
     live = raw_exposure.shift(1).fillna(0.0)
     traded = live.diff().abs().fillna(live.abs())
-    port_ret = live * ret.fillna(0.0) - traded * (float(cost_bp) / 10_000.0)
+    cost_rate = float(cost_bp) / 10_000.0
+    fee_drag = traded * cost_rate
+    port_ret = live * ret.fillna(0.0) - fee_drag
 
     equity = (1.0 + port_ret).cumprod()
     # Synthetic buy & hold equity for the same window (one entry cost)
     bh_ret = ret.fillna(0.0).copy()
     if len(bh_ret):
         # charge one-way entry cost on first day
-        bh_ret.iloc[0] = bh_ret.iloc[0] - float(cost_bp) / 10_000.0
+        bh_ret.iloc[0] = bh_ret.iloc[0] - cost_rate
     buy_hold = (1.0 + bh_ret).cumprod()
 
+    metrics = _metrics_from_returns(port_ret, bh_ret)
+    # Turnover / fee diagnostics (exposure units; 1.0 ≈ full notional turn)
+    metrics["mean_one_way_turnover"] = float(traded.mean()) if len(traded) else 0.0
+    metrics["total_fee_drag_bp"] = float(fee_drag.sum() * 10_000.0) if len(fee_drag) else 0.0
+    metrics["cost_bp_one_way"] = float(cost_bp)
+    metrics["cost_bp_round_trip_implied"] = float(cost_bp) * 2.0
     return {
         "port_ret": port_ret,
         "equity": equity,
         "buy_hold": buy_hold,
         "exposure": live,
-        "metrics": _metrics_from_returns(port_ret, bh_ret),
+        "traded": traded,
+        "fee_drag": fee_drag,
+        "metrics": metrics,
     }
 
 
@@ -201,10 +211,28 @@ def cost_table_from_overlay_metrics(metrics_by_cost: dict) -> list[dict]:
     def pct(x: float) -> float:
         return float(x)
 
+    turn = half.get("mean_one_way_turnover")
+    fee_drag = half.get("total_fee_drag_bp")
     return [
         {"metric": "Sample (days)", "idea": z["n_days"], "spy": z["n_days"]},
         {
-            "metric": "Mean gross return",
+            "metric": "Mean one-way turnover",
+            "idea": round(float(turn), 3) if turn is not None else "—",
+            "spy": "1 entry",
+        },
+        {
+            "metric": "Fee drag @0.5 bp (sum)",
+            "idea": f"{float(fee_drag):.1f} bp" if fee_drag is not None else "—",
+            "spy": "entry only",
+        },
+        {
+            "metric": "Mean net return (after fees)",
+            "idea": f'{half["mean_return_bp"]:.2f} bp',
+            "spy": f'{half["buy_hold_mean_return_bp"]:.2f} bp',
+            "highlight": True,
+        },
+        {
+            "metric": "Mean gross return (0 bp)",
             "idea": f'{z["mean_return_bp"]:.2f} bp',
             "spy": f'{z["buy_hold_mean_return_bp"]:.2f} bp',
         },

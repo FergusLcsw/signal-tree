@@ -112,10 +112,12 @@ def _slot_notes(config: dict, holdout_start: str) -> str:
             f"over {config.get('horizon')}d; max_depth={config.get('max_depth')}, "
             f"min_samples_leaf={config.get('min_samples_leaf')}; long only if buy proba ≥ {config.get('min_buy_proba')}.",
             f"3. Risk overlay on the long/flat signal: {overlay_txt}.",
-            "4. Costs are one-way bp of traded exposure (0 / 0.5 / 2.0). Sharpe uses √252. Yellow marks the "
-            "0.5 bp convention (same cost style as the MLDT slot summary).",
+            "4. Costs and fees are always applied before ranking. Alpaca stock commission is modeled as $0; "
+            "0 / 0.5 / 2.0 bp one-way on traded notional proxies spread, slippage, and misc fees. "
+            "A full round-trip (enter then exit) therefore pays about 2× the one-way bp. Sharpe uses √252. "
+            "Yellow marks the 0.5 bp after-fee convention (same cost style as the MLDT slot summary).",
             f"5. Read research (before {holdout_start}) first. {holdout_start} onward is holdout confirmation only "
-            "and was not used to choose the tree, overlay, or costs. Targets @0.5bp: Sharpe ≥ 1.5 and "
+            "and was not used to choose the tree, overlay, or costs. Targets @0.5bp after fees: Sharpe ≥ 1.5 and "
             "|MaxDD|/CAGR ≤ 0.2.",
         ]
     )
@@ -181,7 +183,38 @@ def write_holdout_cost_pdf(
     display_rows: list[tuple[str, str, str, bool, bool]] = [
         ("Setup", setup_idea, "Always long SPY", False, False),
         ("Sample (research)", sample_idea, sample_idea, False, False),
-        ("Mean gross return", cell(r_by.get("Mean gross return"), "idea"), cell(r_by.get("Mean gross return"), "spy"), False, False),
+        (
+            "Mean one-way turnover",
+            cell(r_by.get("Mean one-way turnover"), "idea"),
+            cell(r_by.get("Mean one-way turnover"), "spy"),
+            False,
+            False,
+        ),
+        (
+            "Fee drag @0.5 bp (sum)",
+            cell(r_by.get("Fee drag @0.5 bp (sum)"), "idea"),
+            cell(r_by.get("Fee drag @0.5 bp (sum)"), "spy"),
+            True,
+            False,
+        ),
+        (
+            "Mean net return (after fees)",
+            cell(r_by.get("Mean net return (after fees)"), "idea"),
+            cell(r_by.get("Mean net return (after fees)"), "spy"),
+            True,
+            False,
+        ),
+        (
+            "Mean gross return (0 bp)",
+            cell(r_by.get("Mean gross return (0 bp)"), "idea")
+            if r_by.get("Mean gross return (0 bp)")
+            else cell(r_by.get("Mean gross return"), "idea"),
+            cell(r_by.get("Mean gross return (0 bp)"), "spy")
+            if r_by.get("Mean gross return (0 bp)")
+            else cell(r_by.get("Mean gross return"), "spy"),
+            False,
+            False,
+        ),
         ("Sharpe, 0 bp", cell(r_by.get("Sharpe, 0 bp"), "idea"), cell(r_by.get("Sharpe, 0 bp"), "spy"), False, False),
         ("Sharpe, 0.5 bp", cell(r_by.get("Sharpe, 0.5 bp"), "idea"), cell(r_by.get("Sharpe, 0.5 bp"), "spy"), True, False),
         ("CAGR, 0.5 bp", cell(r_by.get("CAGR, 0.5 bp"), "idea"), cell(r_by.get("CAGR, 0.5 bp"), "spy"), True, False),
@@ -259,8 +292,8 @@ def write_holdout_cost_pdf(
             cellLoc="left",
         )
         table.auto_set_font_size(False)
-        table.set_fontsize(8.2)
-        table.scale(1.0, 1.45)
+        table.set_fontsize(7.6)
+        table.scale(1.0, 1.28)
 
         header_bg, zebra, white, yellow = "#1e3a5f", "#eef4fb", "#ffffff", "#fff3a0"
         for (r, c), cell_obj in table.get_celld().items():
