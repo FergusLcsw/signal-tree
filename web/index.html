@@ -79,23 +79,30 @@
         </div>
       </section>
 
-      <section class="section split">
-        <div>
-          <div class="section-head">
-            <h2>Feature importance</h2>
-            <p>Gini contribution of each split feature</p>
-          </div>
-          <div class="chart-panel tall">
-            <canvas id="importance-chart" width="480" height="420"></canvas>
-          </div>
+      <section class="section">
+        <div class="section-head">
+          <h2>SPY holdout summary</h2>
+          <p>
+            Parameter + metric table (same style as a slot summary): your idea vs SPY buy &amp; hold.
+            <a href="./SPY_holdout_slot_summary.pdf">Download PDF</a>
+          </p>
         </div>
-        <div>
-          <div class="section-head">
-            <h2>Your idea vs SPY</h2>
-            <p>Sharpe · CAGR · Max DD (Decision Tree vs SPY buy &amp; hold)</p>
-          </div>
+        <div class="chart-panel" style="padding: 0; overflow: auto">
+          <table class="data-table" id="param-summary-table"></table>
+        </div>
+        <div class="chart-panel" style="padding: 0; overflow: auto; margin-top: 1rem">
           <table class="data-table" id="backtest-table"></table>
-          <div class="setup" id="setup-box"></div>
+        </div>
+        <div class="setup" id="setup-box"></div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <h2>Feature importance</h2>
+          <p>Gini contribution of each split feature</p>
+        </div>
+        <div class="chart-panel tall">
+          <canvas id="importance-chart" width="480" height="420"></canvas>
         </div>
       </section>
 
