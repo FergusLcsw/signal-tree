@@ -60,7 +60,7 @@
     <span><i class="swatch" style="background:#94a3b8"></i>SPY Buy &amp; Hold (%)</span>
   `;
 
-  // Cost table (closest-to-target holdout when available)
+  // MLDT-style research + holdout slot table (closest-to-target when available)
   const fmt = (row, side) => {
     const v = row[side];
     if (row.fmt === "pct" && typeof v === "number") return pct(v);
@@ -68,18 +68,70 @@
     return String(v);
   };
   const tableSource = chartSource;
-  const costRows = (tableSource.holdout.cost_table || [])
+  const rs = tableSource.research.summary;
+  const hs = tableSource.holdout.summary;
+  const rBy = Object.fromEntries((tableSource.research.cost_table || []).map((r) => [r.metric, r]));
+  const hBy = Object.fromEntries((tableSource.holdout.cost_table || []).map((r) => [r.metric, r]));
+  const f = (row, side) => (row ? fmt(row, side) : "—");
+  const slotRows = [
+    ["Sample (research)", `${rs.n_days} days`, `${rs.n_days} days`, false],
+    ["Mean gross return", f(rBy["Mean gross return"], "idea"), f(rBy["Mean gross return"], "spy"), false],
+    ["Sharpe, 0 bp", f(rBy["Sharpe, 0 bp"], "idea"), f(rBy["Sharpe, 0 bp"], "spy"), false],
+    ["Sharpe, 0.5 bp", f(rBy["Sharpe, 0.5 bp"], "idea"), f(rBy["Sharpe, 0.5 bp"], "spy"), true],
+    ["CAGR, 0.5 bp", f(rBy["CAGR, 0.5 bp"], "idea"), f(rBy["CAGR, 0.5 bp"], "spy"), true],
+    ["Max drawdown, 0.5 bp", f(rBy["Max drawdown, 0.5 bp"], "idea"), f(rBy["Max drawdown, 0.5 bp"], "spy"), true],
+    ["|MaxDD|/CAGR, 0.5 bp", f(rBy["|MaxDD|/CAGR, 0.5 bp"], "idea"), f(rBy["|MaxDD|/CAGR, 0.5 bp"], "spy"), true],
+    ["Hit rate, 0.5 bp", f(rBy["Hit rate, 0.5 bp"], "idea"), f(rBy["Hit rate, 0.5 bp"], "spy"), true],
+    ["Sharpe, 2.0 bp", f(rBy["Sharpe, 2.0 bp"], "idea"), f(rBy["Sharpe, 2.0 bp"], "spy"), false],
+    ["CAGR, 2.0 bp", f(rBy["CAGR, 2.0 bp"], "idea"), f(rBy["CAGR, 2.0 bp"], "spy"), false],
+    ["Max drawdown, 2.0 bp", f(rBy["Max drawdown, 2.0 bp"], "idea"), f(rBy["Max drawdown, 2.0 bp"], "spy"), false],
+    ["|MaxDD|/CAGR, 2.0 bp", f(rBy["|MaxDD|/CAGR, 2.0 bp"], "idea"), f(rBy["|MaxDD|/CAGR, 2.0 bp"], "spy"), false],
+    null,
+    [
+      "Holdout Sharpe, 0.5 / 2.0 bp",
+      `${num(hs.sharpe_0_5)} / ${num(hs.sharpe_2)}`,
+      `${num(hs.spy_sharpe_0_5)} / ${f(hBy["Sharpe, 2.0 bp"], "spy")}`,
+      true,
+    ],
+    [
+      "Holdout CAGR, 0.5 / 2.0 bp",
+      `${pct(hs.cagr_0_5)} / ${pct(hs.cagr_2)}`,
+      `${pct(hs.spy_cagr_0_5)} / ${f(hBy["CAGR, 2.0 bp"], "spy")}`,
+      true,
+    ],
+    ["Holdout |MaxDD|/CAGR, 0.5 bp", num(hs.dd_cagr_ratio_0_5), num(hs.spy_dd_cagr_ratio_0_5), true],
+    ["Holdout Max drawdown, 0.5 bp", pct(hs.max_dd_0_5), pct(hs.spy_max_dd_0_5), true],
+    [`Holdout sample (from ${D.holdout_start})`, `${hs.n_days} days`, `${hs.n_days} days`, false],
+  ];
+  const costRows = slotRows
     .map((r) => {
-      const hl = String(r.metric).includes("0.5 bp") || String(r.metric).includes("|MaxDD|/CAGR") ? "hl" : "";
-      return `<tr class="${hl}"><td>${r.metric}</td><td>${fmt(r, "idea")}</td><td>${fmt(r, "spy")}</td></tr>`;
+      if (!r) return `<tr><td colspan="3" style="border-bottom:1px solid var(--stroke);height:0.6rem;padding:0"></td></tr>`;
+      const [m, a, b, hl] = r;
+      return `<tr class="${hl ? "hl" : ""}"><td>${m}</td><td>${a}</td><td>${b}</td></tr>`;
     })
     .join("");
   costWrap.innerHTML = `
     <table class="scan">
-      <thead><tr><th>Metric</th><th>Your idea (Decision Tree + overlay)</th><th>SPY buy &amp; hold</th></tr></thead>
+      <thead><tr><th>Metric</th><th>Your idea (DT + overlay)</th><th>SPY buy &amp; hold</th></tr></thead>
       <tbody>${costRows}</tbody>
     </table>
   `;
+
+  const sub = document.getElementById("slot-subtitle");
+  if (sub) {
+    sub.textContent = `${tableSource.config?.name || chartCfg} · research before ${D.holdout_start}; holdout confirmation only`;
+  }
+
+  const methodBox = document.getElementById("method-box");
+  if (methodBox) {
+    const text =
+      D.method_description ||
+      "How this result was achieved: walk-forward Decision Tree + SMA/vol overlay; research selection only; holdout locked.";
+    methodBox.innerHTML = text
+      .split("\n")
+      .map((line, i) => (i === 0 ? `<p><strong>${line}</strong></p>` : `<p>${line}</p>`))
+      .join("");
+  }
 
   const pdfBtn = document.getElementById("cost-pdf-download");
   if (pdfBtn && D.holdout_cost_pdf) {

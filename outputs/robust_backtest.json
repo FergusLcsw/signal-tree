@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-02T05:44:43.809655+00:00",
+  "generated_at_utc": "2026-12-02T05:48:17.378912+00:00",
   "ticker": "SPY",
   "targets": {
     "sharpe_min": 1.5,
@@ -7070,5 +7070,6 @@
       }
     }
   },
-  "holdout_cost_pdf": "SPY_robust_holdout_cost_table.pdf"
+  "holdout_cost_pdf": "SPY_robust_holdout_cost_table.pdf",
+  "method_description": "How this result was achieved (method):\n1. Expanding walk-forward Decision Tree on Alpaca SPY daily bars (purge gap; no look-ahead — signal at close t earns return t→t+1).\n2. Labels: next-1d move vs ±1.5%; tree max_depth=3, min_samples_leaf=60; long only if buy proba ≥ 0.4.\n3. Risk overlay on the long/flat signal: SMA100 trend gate (long only if close > SMA); volatility targeting to 8% ann. vol (max lev 1.0);\n4. Costs: one-way bp of traded exposure (0 / 0.5 / 2.0). Yellow marks the 0.5 bp convention.\n5. Selection uses the research window only; holdout is locked confirmation and was not used to pick the model or costs. Targets: Sharpe ≥ 1.5 and |MaxDD|/CAGR ≤ 0.2 at 0.5 bp."
 }
