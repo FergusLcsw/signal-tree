@@ -1,6 +1,7 @@
 (() => {
   const D = window.SCAN_DATA;
   const R = window.ROBUST_DATA;
+  // Guard: if robust_data.js failed to load, SPY panel stays on old scan backtest.
   const money = (n) =>
     Number(n).toLocaleString(undefined, {
       style: "currency",
