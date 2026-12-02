@@ -119,6 +119,8 @@ copy .env.example .env
 
 python paper_trade.py --dry-run   # signal only (default size: 72 shares)
 python paper_trade.py             # place paper order for 72 shares if 买入
+python paper_daemon.py --dry-run  # loop: refresh signal every 5 min (no orders)
+python paper_daemon.py            # loop: place/sync paper orders every 5 min
 python paper_dashboard.py         # local account web UI → http://127.0.0.1:8765/
 ```
 
@@ -142,6 +144,7 @@ python paper_dashboard.py         # local account web UI → http://127.0.0.1:87
 ```
 train.py              # train + backtest entrypoint
 paper_trade.py        # Alpaca paper verification (72 shares by default)
+paper_daemon.py       # loop paper_trade.py on an interval (paper account daemon)
 paper_dashboard.py    # local web view of the paper account
 .env.example          # template for Alpaca env vars (no real secrets)
 src/data.py           # Alpaca Market Data download + cache OHLCV
